@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance | SSICE Parent</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{font-size:.68rem;font-weight:700;color:var(--text-muted);text-align:center;padding:4px 0;text-transform:uppercase;letter-spacing:.04em}
+.cal-cell{min-height:52px;border-radius:10px;border:1.5px solid var(--border);background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:.82rem;font-weight:600;color:var(--text-muted)}
+.cal-cell .st{font-size:.56rem;font-weight:800;letter-spacing:.06em;opacity:.85}
+.cal-cell.dim{opacity:.28}
+.cal-cell.today{box-shadow:inset 0 0 0 2px var(--primary)}
+.cal-cell.present{background:var(--success);border-color:var(--success);color:#fff}
+.cal-cell.absent{background:var(--danger);border-color:var(--danger);color:#fff}
+.cal-cell.late{background:var(--warn);border-color:var(--warn);color:#fff}
+.cal-cell.leave{background:var(--info);border-color:var(--info);color:#fff}
+.legend-item{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;color:var(--text-muted)}
+.legend-item .dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+@media(max-width:520px){.cal-cell{min-height:40px;font-size:.72rem;border-radius:8px}.cal-cell .st{display:none}}
+</style>
+</head>
+<body data-page="attendance">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Attendance</h1>
+          <p>Month-wise attendance record of your child</p>
+        </div>
+      </div>
+
+      <div class="data-card mb-3">
+        <div class="flex gap-2 wrap" id="childChips" role="group" aria-label="Select child">
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+        </div>
+      </div>
+
+      <div id="attArea">
+        <div class="toolbar">
+          <button class="btn btn-outline btn-sm" id="prevMonth" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+          <input type="month" class="input" id="monthInput" style="max-width:190px" aria-label="Select month">
+          <button class="btn btn-outline btn-sm" id="nextMonth" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+          <button class="btn btn-ghost btn-sm" id="thisMonthBtn"><i class="fa-solid fa-calendar-day"></i> This Month</button>
+          <div class="spacer"></div>
+          <span class="text-muted" id="attSummary" style="font-size:.82rem"></span>
+        </div>
+
+        <div class="stats-grid" id="attKpis">
+          <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value" id="kPresent">—</div><div class="stat-label">Present Days</div></div></div>
+          <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i></span><div><div class="stat-value" id="kAbsent">—</div><div class="stat-label">Absent Days</div></div></div>
+          <div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-clock"></i></span><div><div class="stat-value" id="kLate">—</div><div class="stat-label">Late Days</div></div></div>
+          <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-percent"></i></span><div><div class="stat-value" id="kPct">—</div><div class="stat-label">Attendance %</div></div></div>
+        </div>
+
+        <div class="data-card mb-3">
+          <div class="flex between wrap gap-2 mb-2">
+            <h3 style="font-size:1.05rem" id="calTitle">Loading…</h3>
+            <div class="flex gap-2 wrap" id="calLegend" aria-label="Calendar legend">
+              <span class="legend-item"><span class="dot" style="background:var(--success)"></span>Present</span>
+              <span class="legend-item"><span class="dot" style="background:var(--danger)"></span>Absent</span>
+              <span class="legend-item"><span class="dot" style="background:var(--warn)"></span>Late</span>
+              <span class="legend-item"><span class="dot" style="background:var(--info)"></span>Leave</span>
+            </div>
+          </div>
+          <div class="cal-grid" id="calGrid" aria-label="Attendance calendar">
+            <div class="skeleton" style="height:260px;grid-column:1/-1;border-radius:12px"></div>
+          </div>
+          <p class="form-hint mt-2">Present + Late count as attended. Approved leave does not reduce the attendance percentage.</p>
+        </div>
+
+        <div class="data-card">
+          <h3 style="font-size:1.05rem" class="mb-2">Records — <span id="recMonth"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table" id="attTable">
+              <thead><tr><th>Date</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td colspan="2"><div class="spinner-wrap"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/parent.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['parent'], 'login.html');
+  if (!user) return;
+
+  var chipsEl = document.getElementById('childChips');
+  var area = document.getElementById('attArea');
+  var calGrid = document.getElementById('calGrid');
+  var calTitle = document.getElementById('calTitle');
+  var recMonth = document.getElementById('recMonth');
+  var tbody = document.querySelector('#attTable tbody');
+  var monthInput = document.getElementById('monthInput');
+
+  /* ---------- parent + children ---------- */
+  var me = null;
+  try { me = await SSDB.get('parents/' + user.refId); } catch (e) { me = null; }
+  var childIds = (me && me.studentIds) ? Object.keys(me.studentIds) : [];
+
+  function kidsEmpty() {
+    return (me === null)
+      ? SS.empty('fa-user-slash', 'Parent profile not found — contact institute office')
+      : SS.empty('fa-children', 'No children linked — contact institute office');
+  }
+  function fullName(s) { return ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.admissionNo || 'Student'; }
+
+  if (!me || !childIds.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  var recs = await Promise.all(childIds.map(function (id) {
+    return SSDB.get('students/' + id).catch(function () { return null; });
+  }));
+  var children = [];
+  childIds.forEach(function (id, i) { if (recs[i]) children.push(Object.assign({ id: id }, recs[i])); });
+  if (!children.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  var current = SS.qs('sid');
+  if (!children.some(function (c) { return c.id === current; })) current = children[0].id;
+
+  var month = SS.monthKey();
+  var allRecs = [];
+
+  function fetchRecs() {
+    return SSDB.list('attendance/' + current)
+      .then(function (r) { allRecs = r || []; })
+      .catch(function () { allRecs = []; });
+  }
+  function monthRecs() {
+    return allRecs.filter(function (r) { return String(r.id || '').indexOf(month + '-') === 0; });
+  }
+  function counts() {
+    var p = 0, a = 0, l = 0, lv = 0;
+    monthRecs().forEach(function (r) {
+      if (r.status === 'present') p++;
+      else if (r.status === 'absent') a++;
+      else if (r.status === 'late') l++;
+      else if (r.status === 'leave') lv++;
+    });
+    var considered = p + a + l;
+    return { p: p, a: a, l: l, lv: lv, total: p + a + l + lv, pct: considered ? Math.round((p + l) / considered * 100) : null };
+  }
+  function shiftMonth(mk, delta) {
+    var y = parseInt(mk.slice(0, 4), 10);
+    var m = parseInt(mk.slice(5, 7), 10) - 1 + delta;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  /* ---------- child selector chips ---------- */
+  function renderChips() {
+    chipsEl.innerHTML = children.map(function (c) {
+      var nm = fullName(c);
+      return `
+        <button type="button" class="chip${c.id === current ? ' active' : ''}" data-sid="${SS.esc(c.id)}" aria-pressed="${c.id === current}">
+          ${SS.photoAvatar(c.photo, nm, 'sm')} ${SS.esc(nm)}
+        </button>`;
+    }).join('');
+  }
+  chipsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sid]');
+    if (!b) return;
+    var sid = b.getAttribute('data-sid');
+    if (sid === current || !children.some(function (c) { return c.id === sid; })) return;
+    selectChild(sid);
+  });
+
+  /* ---------- KPI cards ---------- */
+  function renderKpis(c) {
+    document.getElementById('kPresent').textContent = c.p;
+    document.getElementById('kAbsent').textContent = c.a;
+    document.getElementById('kLate').textContent = c.l;
+    document.getElementById('kPct').textContent = c.pct === null ? '—' : c.pct + '%';
+    document.getElementById('attSummary').textContent = c.total + ' record' + (c.total === 1 ? '' : 's') + ' · ' + c.lv + ' leave day' + (c.lv === 1 ? '' : 's');
+  }
+
+  /* ---------- calendar grid ---------- */
+  var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var ST_LABEL = { present: 'P', absent: 'A', late: 'L', leave: 'LV' };
+
+  function renderCalendar() {
+    var y = parseInt(month.slice(0, 4), 10);
+    var m = parseInt(month.slice(5, 7), 10);
+    var byDate = {};
+    monthRecs().forEach(function (r) { byDate[String(r.id)] = r.status; });
+
+    var html = DOWS.map(function (d) { return '<div class="cal-dow">' + d + '</div>'; }).join('');
+    var firstDow = new Date(y, m - 1, 1).getDay();
+    var days = new Date(y, m, 0).getDate();
+    var todayKey = SS.today();
+
+    for (var i = 0; i < firstDow; i++) html += '<div class="cal-cell dim"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      var st = byDate[key];
+      var cls = 'cal-cell' + (st ? ' ' + SS.esc(st) : '') + (key === todayKey ? ' today' : '');
+      var tip = SS.dateFmt(key) + (st ? ' — ' + SS.esc(st) : '');
+      html += '<div class="' + cls + '" title="' + tip + '"><span>' + d + '</span>' +
+        (st ? '<span class="st">' + (ST_LABEL[st] || '') + '</span>' : '') + '</div>';
+    }
+    var used = firstDow + days;
+    var trail = (7 - (used % 7)) % 7;
+    for (var t = 0; t < trail; t++) html += '<div class="cal-cell dim"></div>';
+
+    calGrid.innerHTML = html;
+    calTitle.textContent = 'Calendar — ' + SS.monthFmt(month);
+    recMonth.textContent = SS.monthFmt(month);
+  }
+
+  /* ---------- records table ---------- */
+  function renderTable() {
+    var rows = monthRecs().slice().sort(function (a, b) { return String(b.id).localeCompare(String(a.id)); });
+    tbody.innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + SS.dateFmt(r.id) + '</td><td>' + SS.statusBadge(r.status || '—') + '</td></tr>';
+    }).join('') : '<tr><td colspan="2">' + SS.empty('fa-calendar-xmark', 'No attendance records for ' + SS.monthFmt(month)) + '</td></tr>';
+  }
+
+  function renderAll() {
+    renderKpis(counts());
+    renderCalendar();
+    renderTable();
+  }
+
+  /* ---------- month controls ---------- */
+  document.getElementById('prevMonth').addEventListener('click', function () { month = shiftMonth(month, -1); monthInput.value = month; renderAll(); });
+  document.getElementById('nextMonth').addEventListener('click', function () { month = shiftMonth(month, 1); monthInput.value = month; renderAll(); });
+  document.getElementById('thisMonthBtn').addEventListener('click', function () { month = SS.monthKey(); monthInput.value = month; renderAll(); });
+  monthInput.addEventListener('change', function () { month = monthInput.value || SS.monthKey(); monthInput.value = month; renderAll(); });
+
+  /* ---------- child switch ---------- */
+  function selectChild(sid) {
+    current = sid;
+    try { history.replaceState(null, '', location.pathname + '?sid=' + encodeURIComponent(sid)); } catch (e) {}
+    renderChips();
+    tbody.innerHTML = '<tr><td colspan="2"><div class="spinner-wrap"><div class="spinner"></div></div></td></tr>';
+    calGrid.innerHTML = '<div class="skeleton" style="height:260px;grid-column:1/-1;border-radius:12px"></div>';
+    fetchRecs().then(renderAll);
+  }
+
+  renderChips();
+  monthInput.value = month;
+  selectChild(current);
+});
+</script>
+</body>
+</html>

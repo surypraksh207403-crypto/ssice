@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online MCQ Exams | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.sec-tile{border:1.5px solid var(--border);border-radius:14px;padding:14px 16px;background:var(--surface-2);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.sec-tile:hover{border-color:var(--primary)}
+.sec-tile.on{border-color:var(--primary);box-shadow:0 0 0 2px rgba(108,59,255,.18)}
+.sec-tile.off{opacity:.55}
+/* question bank — compact fixed-height box, andar scroll (video jaisa) */
+.bank-scroll{max-height:300px}
+.bank-scroll::-webkit-scrollbar{width:10px;height:10px}
+.bank-scroll::-webkit-scrollbar-track{background:rgba(108,59,255,.08)}
+.bank-scroll::-webkit-scrollbar-thumb{background:rgba(108,59,255,.55);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+.bank-scroll::-webkit-scrollbar-thumb:hover{background:rgba(108,59,255,.85)}
+#tab-bank .data-table tbody tr{cursor:pointer}
+#tab-exams .data-table tbody tr{cursor:pointer}
+</style>
+</head>
+<body data-page="online-exams">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Online MCQ Exams</h1>
+          <p>Question bank, online exam configurations and student attempts</p>
+        </div>
+      </div>
+
+      <div class="tabs" id="oeTabs" role="tablist">
+        <button class="tab active" data-tab="bank" role="tab"><i class="fa-solid fa-clipboard-question"></i> Question Bank</button>
+        <button class="tab" data-tab="exams" role="tab"><i class="fa-solid fa-desktop"></i> Online Exams</button>
+        <button class="tab" data-tab="attempts" role="tab"><i class="fa-solid fa-chart-simple"></i> Attempts</button>
+      </div>
+
+      <!-- ═══ QUESTION BANK ═══ -->
+      <section id="tab-bank">
+        <div class="toolbar">
+          <div class="form-group" style="margin:0;min-width:210px">
+            <select class="select" id="qCourseFilter" aria-label="Filter questions by course">
+              <option value="">All Courses</option>
+            </select>
+          </div>
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" id="qCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          <button class="btn btn-ghost" id="qBulk"><i class="fa-solid fa-file-import"></i> Bulk Import</button>
+          <button class="btn btn-primary" id="qAdd"><i class="fa-solid fa-plus"></i> Add Question</button>
+        </div>
+        <div class="data-card mb-4">
+          <div class="flex between wrap gap-2 mb-2">
+            <h3 style="font-size:1rem;margin:0"><i class="fa-solid fa-layer-group"></i> Question Sections</h3>
+            <span class="text-muted" style="font-size:.76rem">Bulk Import me section name likho — section <b>automatic</b> ban jata hai, alag se banane ki zaroorat nahi. Student portal me section tap karke saare questions milte hain. Card par click karke filter karo · <b>pencil par tap = poora section bulk style me edit</b></span>
+          </div>
+          <div id="sBody" class="sec-grid"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div class="data-card">
+          <div class="flex between wrap gap-2 mb-2">
+            <div>
+              <h3 style="font-size:1rem;margin:0"><i class="fa-solid fa-clipboard-question"></i> All Questions</h3>
+              <div class="text-muted" style="font-size:.72rem;margin-top:2px">Sirf Question Bank ke questions — Online Exams tab se add kiye questions yahan nahi dikhte (wo sirf usi exam me rehte hain)</div>
+            </div>
+            <span class="text-muted" id="qCount" style="font-size:.76rem"></span>
+          </div>
+          <div class="table-wrap bank-scroll">
+            <table class="data-table">
+              <thead><tr><th>Question</th><th>Section</th><th>Course</th><th>Correct</th><th>Marks</th><th>Negative</th><th>Active</th><th>Actions</th></tr></thead>
+              <tbody id="qBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ ONLINE EXAMS ═══ -->
+      <section id="tab-exams" hidden>
+        <div class="toolbar">
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" id="eBulk"><i class="fa-solid fa-file-import"></i> Bulk Import</button>
+          <button class="btn btn-primary" id="eAdd"><i class="fa-solid fa-plus"></i> Add Exam</button>
+        </div>
+        <div class="data-card">
+          <div class="flex between wrap gap-2 mb-2">
+            <h3 style="font-size:1rem;margin:0"><i class="fa-solid fa-desktop"></i> Online Exams</h3>
+            <span class="text-muted" style="font-size:.76rem">Exam row par tap ya <b>Edit (pen)</b> = <b>Bulk Import</b> page — questions paste karo, wo <b>sirf isi exam me</b> serve honge (bank/practice me nahi dikhenge) · toolbar ka <b>Bulk Import</b> button bhi wahi page kholta hai — wahan <b>exam optional</b> hai: existing exam chuno, ya <b>“Naya exam banao”</b> select karke naam likho (exam automatic ban jayega), ya koi nahi — phir questions Question Bank me jayenge · <b>gear</b> = exam settings · existing questions edit/delete = Bulk Import page me <b>Edit existing</b> button</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Exam</th><th>Course</th><th>Duration</th><th>Questions</th><th>Marking</th><th>Active</th><th>Actions</th></tr></thead>
+              <tbody id="eBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ ATTEMPTS ═══ -->
+      <section id="tab-attempts" hidden>
+        <div class="toolbar">
+          <div class="form-group" style="margin:0;min-width:240px">
+            <select class="select" id="aExamFilter" aria-label="Filter attempts by exam">
+              <option value="">All Exams</option>
+            </select>
+          </div>
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" id="aCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+        <div class="data-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Student</th><th>Exam</th><th>Score / Total</th><th>Correct / Wrong</th><th>Negative</th><th>Result</th><th>Submitted</th></tr></thead>
+              <tbody id="aBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=213"></script>
+<script src="../assets/js/firebase-init.js?v=213"></script>
+<script src="../assets/js/demo-data.js?v=213"></script>
+<script src="../assets/js/ssice.js?v=213"></script>
+<script src="../assets/js/admin.js?v=213"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var questions = [], exams = [], attempts = [], courses = [], sections = [];
+  var qFilter = '', aFilter = '', qSecFilter = '';
+
+  var qBody = document.getElementById('qBody');
+  var eBody = document.getElementById('eBody');
+  var aBody = document.getElementById('aBody');
+  var qCourseSel = document.getElementById('qCourseFilter');
+  var aExamSel = document.getElementById('aExamFilter');
+
+  function courseName(id) {
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code ? c.code + ' — ' + c.name : c.name) : '—';
+  }
+  function courseShort(id) {
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code || c.name) : '—';
+  }
+  function excerpt(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+
+  /* ================= tabs ================= */
+  document.getElementById('oeTabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    this.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('active'); });
+    t.classList.add('active');
+    var id = t.getAttribute('data-tab');
+    ['bank', 'exams', 'attempts'].forEach(function (k) {
+      document.getElementById('tab-' + k).hidden = (k !== id);
+    });
+  });
+
+  /* ================= load (LIVE — realtime listeners) ================= */
+  var liveStarted = false;
+  function startLive() {
+    if (liveStarted) return;
+    liveStarted = true;
+    var firstFires = 0;
+    function onData(key, v) {
+      if (key === 'q') questions = SS.toList(v);
+      else if (key === 'e') exams = SS.toList(v);
+      else if (key === 'a') attempts = SS.toList(v);
+      else if (key === 'c') courses = SS.toList(v);
+      else if (key === 's') sections = SS.toList(v);
+      firstFires++;
+      if (firstFires < 5) return;          /* wait for initial data of all 5 nodes */
+      fillCourseFilter();
+      fillExamFilter();
+      renderSections();
+      renderQuestions();
+      renderExams();
+      renderAttempts();
+      if (!migratedOnce) { migratedOnce = true; migrateOldToSections(); }
+    }
+    SSDB.onValue('mcqQuestions', function (v) { onData('q', v); });
+    SSDB.onValue('onlineExams', function (v) { onData('e', v); });
+    SSDB.onValue('onlineAttempts', function (v) { onData('a', v); });
+    SSDB.onValue('courses', function (v) { onData('c', v); });
+    SSDB.onValue('mcqSections', function (v) { onData('s', v); });
+  }
+
+  function load() {
+    qBody.innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(5, 7) + '</td></tr>';
+    eBody.innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(4, 7) + '</td></tr>';
+    aBody.innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(4, 7) + '</td></tr>';
+    startLive();
+  }
+
+  function fillCourseFilter() {
+    var cur = qFilter;
+    var opts = '<option value="">All Courses</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      opts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    qCourseSel.innerHTML = opts;
+    qCourseSel.value = cur;
+    if (qCourseSel.value !== cur) { qCourseSel.value = ''; qFilter = ''; }
+  }
+
+  function secName(id) {
+    var s = sections.find(function (x) { return x.id === id; });
+    return s ? s.name : '';
+  }
+
+  function fillExamFilter() {
+    var opts = '<option value="">All Exams</option>';
+    exams.forEach(function (e) {
+      opts += '<option value="' + SS.esc(e.id) + '">' + SS.esc(e.title || 'Exam') + '</option>';
+    });
+    aExamSel.innerHTML = opts;
+    aExamSel.value = aFilter;
+    if (aExamSel.value !== aFilter) { aExamSel.value = ''; aFilter = ''; }
+  }
+
+  /* ================= question bank ================= */
+  function renderQuestions() {
+    var rows = questions.filter(function (q) { return !q.examId && (!qFilter || q.courseId === qFilter) && (!qSecFilter || q.sectionId === qSecFilter); })
+      .sort(function (a, b) {
+        var av = a.active === false ? 1 : 0, bv = b.active === false ? 1 : 0;
+        if (av !== bv) return av - bv; /* active first */
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+      });
+    var countEl = document.getElementById('qCount');
+    if (!rows.length) {
+      qBody.innerHTML = '<tr><td colspan="8">' + SS.empty('fa-clipboard-question', qSecFilter ? 'No questions in this section yet' : 'No questions yet — add your first MCQ') + '</td></tr>';
+      if (countEl) countEl.textContent = '0 questions' + (qSecFilter ? ' in this section' : '');
+      return;
+    }
+    if (countEl) countEl.innerHTML = '<i class="fa-solid fa-list-ol"></i> ' + rows.length + ' question' + (rows.length === 1 ? '' : 's') + ' — sab is box me hain, scroll karke dekho · <b>row par tap = bulk style edit</b>';
+    qBody.innerHTML = rows.map(function (q) {
+      var opts = q.options || {};
+      var correctTxt = SS.esc(String(q.correct || '—').toUpperCase()) +
+        (opts[q.correct] ? ' · ' + SS.esc(excerpt(opts[q.correct], 22)) : '');
+      var sec = secName(q.sectionId);
+      return '<tr data-qid="' + SS.esc(q.id) + '" title="Tap — bulk style me edit karo">' +
+        '<td style="max-width:320px"><b>' + SS.esc(excerpt(q.question, 90)) + '</b>' +
+          (q.subject ? '<div class="text-muted" style="font-size:.72rem">' + SS.esc(q.subject) + '</div>' : '') + '</td>' +
+        '<td style="max-width:150px">' + (sec ? SS.esc(excerpt(sec, 26)) : '<span class="text-muted">—</span>') + '</td>' +
+        '<td>' + SS.esc(courseShort(q.courseId)) + '</td>' +
+        '<td><span class="badge badge-success">' + correctTxt + '</span></td>' +
+        '<td style="font-weight:700">' + SS.num(q.marks) + '</td>' +
+        '<td>' + (SS.num(q.negative) > 0 ? '<span class="badge badge-danger">-' + SS.num(q.negative) + '</span>' : '<span class="text-muted">—</span>') + '</td>' +
+        '<td>' + (q.active === false ? '<span class="badge badge-muted">NO</span>' : '<span class="badge badge-success">YES</span>') + '</td>' +
+        '<td><div class="table-actions">' +
+          '<button class="btn btn-ghost btn-sm" data-act="qedit" data-id="' + SS.esc(q.id) + '" aria-label="Edit question"><i class="fa-solid fa-pen"></i></button>' +
+          '<button class="btn btn-danger btn-sm" data-act="qdel" data-id="' + SS.esc(q.id) + '" aria-label="Delete question"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('');
+  }
+
+  qBody.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (btn) {
+      var q = questions.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+      if (!q) return;
+      if (btn.getAttribute('data-act') === 'qedit') openBulkEdit(q);
+      else delQuestion(q);
+      return;
+    }
+    /* row tap — bulk style editor (jese bulk import me likhte hain) */
+    var tr = e.target.closest('tr[data-qid]');
+    if (!tr) return;
+    var q2 = questions.find(function (x) { return x.id === tr.getAttribute('data-qid'); });
+    if (q2) openBulkEdit(q2);
+  });
+
+  /* ================= question sections ================= */
+  function renderSections() {
+    var g = document.getElementById('sBody');
+    if (!g) return;
+    var rows = sections.slice().sort(function (a, b) {
+      if ((a.active === false) !== (b.active === false)) return a.active === false ? 1 : -1;
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+    if (!rows.length) {
+      g.innerHTML = SS.empty('fa-layer-group', 'No sections yet — Bulk Import karo aur section name likho, section automatic ban jayega');
+      return;
+    }
+    g.innerHTML = rows.map(function (s) {
+      var count = questions.filter(function (q) { return q.sectionId === s.id && q.active !== false && !q.examId; }).length;
+      return '<div class="sec-tile' + (qSecFilter === s.id ? ' on' : '') + (s.active === false ? ' off' : '') + '" data-sec="' + SS.esc(s.id) + '" role="button" tabindex="0" title="Click to filter the question bank by this section">' +
+        '<div class="flex between wrap gap-1"><b style="font-size:.92rem">' + SS.esc(s.name || 'Section') + '</b>' +
+        (s.active === false ? '<span class="badge badge-muted">OFF</span>' : '<span class="badge badge-success">ON</span>') + '</div>' +
+        '<div class="text-muted" style="font-size:.74rem;margin-top:5px">' + SS.esc(courseShort(s.courseId)) + (s.subject ? ' · ' + SS.esc(s.subject) : '') + '</div>' +
+        '<div class="flex between wrap gap-1" style="margin-top:8px;align-items:center">' +
+        '<span><span class="badge badge-info">' + count + ' Q</span> <span class="badge badge-warn"><i class="fa-solid fa-stopwatch"></i> ' + SS.num(s.timeMin || 15) + ' min</span></span>' +
+        '<span class="table-actions">' +
+        '<button class="btn btn-ghost btn-sm" data-sact="sedit" data-id="' + SS.esc(s.id) + '" aria-label="Edit section — bulk questions"><i class="fa-solid fa-pen"></i></button>' +
+        '<button class="btn btn-danger btn-sm" data-sact="sdel" data-id="' + SS.esc(s.id) + '" aria-label="Delete section"><i class="fa-solid fa-trash"></i></button>' +
+        '</span></div></div>';
+    }).join('');
+  }
+
+  async function delSection(s) {
+    var count = questions.filter(function (q) { return q.sectionId === s.id; }).length;
+    var ok = await SS.confirm('Delete section "' + (s.name || '') + '"?' + (count ? ' Its ' + count + ' question(s) will stay in the bank and auto-group into a section again on next load.' : ''), 'Delete Section');
+    if (!ok) return;
+    try {
+      await SSDB.remove('mcqSections/' + s.id);
+      if (qSecFilter === s.id) qSecFilter = '';
+      SS.toast('Section deleted', 'success');
+      SS.audit(user, 'delete mcq section', s.name || s.id);
+    } catch (e) { SS.toast(e.message || 'Delete failed', 'error'); }
+  }
+
+  /* OLD DATA → sections: jin questions ka section nahi (purane import), unhe subject ke hisaab se automatic sections me daalo */
+  var migrating = false, migratedOnce = false;
+  async function migrateOldToSections() {
+    if (migrating) return;
+    var orphans = questions.filter(function (q) {
+      /* exam-wale questions (examId linked) sections me nahi aate — wo sirf usi exam me rehte hain */
+      return !q.examId && (!q.sectionId || !sections.find(function (x) { return x.id === q.sectionId; }));
+    });
+    if (!orphans.length) return;
+    migrating = true;
+    try {
+      /* group by course + subject — purani website jaisa hi grouping */
+      var map = {}, order = [];
+      orphans.forEach(function (q) {
+        var sub = String(q.subject || '').trim();
+        var key = (q.courseId || '') + '||' + sub.toLowerCase();
+        if (!map[key]) { map[key] = { courseId: q.courseId || '', subject: sub, name: sub || 'General', list: [] }; order.push(key); }
+        map[key].list.push(q);
+      });
+      var secCreated = 0, qMoved = 0, batch = [];
+      for (var i = 0; i < order.length; i++) {
+        var g = map[order[i]];
+        var match = sections.find(function (x) {
+          return x.courseId === g.courseId && String(x.name || '').trim().toLowerCase() === g.name.toLowerCase();
+        });
+        var sid;
+        if (match) sid = match.id;
+        else {
+          sid = await SSDB.push('mcqSections', {
+            name: g.name, courseId: g.courseId, subject: g.subject,
+            timeMin: 15, active: true, createdAt: new Date().toISOString()
+          });
+          /* listener pehle fire ho chuka ho to section already array me hai — sirf tabhi add karo (dupe race fix) */
+          if (!sections.find(function (x) { return x.id === sid; })) {
+            sections.push({ id: sid, name: g.name, courseId: g.courseId, subject: g.subject, timeMin: 15, active: true, createdAt: new Date().toISOString() });
+          }
+          secCreated++;
+        }
+        g.list.forEach(function (q) { batch.push({ id: q.id, sectionId: sid }); });
+        qMoved += g.list.length;
+      }
+      for (var j = 0; j < batch.length; j += 40) {
+        await Promise.all(batch.slice(j, j + 40).map(function (b) {
+          return SSDB.update('mcqQuestions/' + b.id, { sectionId: b.sectionId });
+        }));
+      }
+      SS.toast('Old data sections me move ho gaya: ' + qMoved + ' questions → ' + secCreated + ' naye section(s)', 'success');
+      SS.audit(user, 'migrate old questions to sections', qMoved + ' questions → ' + secCreated + ' sections');
+    } catch (e) { SS.toast(e.message || 'Old data migration failed', 'error'); }
+    migrating = false;
+  }
+
+  /* section pencil tap → poora section BULK STYLE page (Bulk Import jaisa) — saare questions ek textarea me */
+  function openSectionBulkEdit(s) {
+    var L = ['a', 'b', 'c', 'd'];
+    function freshQuestions() {
+      return questions.filter(function (q) { return q.sectionId === s.id; })
+        .sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
+    }
+    function qToBlock(q) {
+      var o = q.options || {};
+      var ls = [String(q.question || '')];
+      ls.push('A. ' + (o.a || ''));
+      ls.push('B. ' + (o.b || ''));
+      if (o.c) ls.push('C. ' + o.c);
+      if (o.d) ls.push('D. ' + o.d);
+      ls.push('Answer: ' + String(q.correct || 'a').toUpperCase());
+      return ls.join('\n');
+    }
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    var first = freshQuestions()[0] || {};
+    var mobj = SS.modal({
+      title: 'Edit Section — Bulk Style',
+      size: 'lg',
+      body:
+        '<form id="sbeForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Section name <span class="required">*</span></label>' +
+            '<input class="input" id="sbeName" placeholder="e.g. Chapter 1 — Fundamentals"></div>' +
+          '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+            '<select class="select" id="sbeCourse">' + courseOpts + '</select></div>' +
+          '<div class="form-group"><label>Subject (optional)</label>' +
+            '<input class="input" id="sbeSubject" placeholder="e.g. Fundamentals"></div>' +
+          '<div class="form-group"><label>Time (minutes)</label>' +
+            '<input type="number" class="input" id="sbeTime" min="1" value="15">' +
+            '<div class="form-hint mt-1">Student ko is section ke saare questions solve karne ke liye itne minute milenge.</div></div>' +
+          '<div class="form-group"><label>Marks per question</label>' +
+            '<input type="number" class="input" id="sbeMarks" min="1" value="1"></div>' +
+          '<div class="form-group"><label>Negative marks (optional)</label>' +
+            '<input type="number" class="input" id="sbeNeg" min="0" step="0.25" value="0"></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:26px">' +
+            '<input type="checkbox" id="sbeActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active</label></div>' +
+          '<div class="form-group full"><label>Is section ke saare questions — bulk format <span class="required">*</span></label>' +
+            '<textarea class="textarea" id="sbeText" rows="14" style="font-family:ui-monospace,Consolas,monospace;font-size:.85rem;line-height:1.55"></textarea>' +
+            '<div class="form-hint mt-1">Bilkul Bulk Import jaisa — <b>koi bhi question yahi se edit karo</b>, naya question <b>niche likh kar add</b> karo, ya question ki line hata do (save par wo question delete hoga). Har question ke beech ek khali line rakho.</div></div>' +
+          '<div class="form-group full" id="sbePrev"></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: 'Save Section', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal;
+    var elName = root.querySelector('#sbeName'), elCourse = root.querySelector('#sbeCourse'),
+        elSub = root.querySelector('#sbeSubject'), elTime = root.querySelector('#sbeTime'),
+        elMarks = root.querySelector('#sbeMarks'), elNeg = root.querySelector('#sbeNeg'),
+        elActive = root.querySelector('#sbeActive'), elText = root.querySelector('#sbeText'),
+        prev = root.querySelector('#sbePrev');
+
+    elName.value = s.name || '';
+    elCourse.value = s.courseId || '';
+    elSub.value = s.subject || '';
+    elTime.value = s.timeMin !== undefined && s.timeMin !== null ? SS.num(s.timeMin) : 15;
+    elMarks.value = first.marks !== undefined && first.marks !== null ? SS.num(first.marks) : 1;
+    elNeg.value = first.negative !== undefined && first.negative !== null ? SS.num(first.negative) : 0;
+    elActive.checked = s.active !== false;
+    elText.value = freshQuestions().map(qToBlock).join('\n\n');
+    prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+
+    elText.addEventListener('input', function () {
+      prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+    });
+
+    async function save(closeFn) {
+      var name = elName.value.trim();
+      if (!name) { SS.toast('Section name is required', 'error'); elName.focus(); return; }
+      if (!elCourse.value) { SS.toast('Select a course', 'error'); elCourse.focus(); return; }
+      var dup = sections.find(function (x) {
+        return x.id !== s.id && x.courseId === elCourse.value && String(x.name || '').trim().toLowerCase() === name.toLowerCase();
+      });
+      if (dup) { SS.toast('"' + name + '" naam ka section is course me already hai — doosra naam likho', 'error'); elName.focus(); return; }
+      var list = parseBulkQuestions(elText.value);
+      if (!list.length) { SS.toast('Invalid format — question, options (A./B.) aur Answer line check karo', 'error'); elText.focus(); return; }
+      var existing = freshQuestions();
+      var upd = Math.min(list.length, existing.length);
+      var adds = Math.max(0, list.length - existing.length);
+      var dels = existing.slice(list.length);
+      var ok = await SS.confirm(
+        'Save section "' + name + '"?\n\n' + upd + ' question update · ' + adds + ' new add' +
+        (dels.length ? ' · ' + dels.length + ' DELETE (textarea se hataye gaye)' : '') +
+        '\n\nDhyan do: hataye gaye questions database se permanently delete honge.',
+        'Save Section');
+      if (!ok) return;
+      var btnEl = root.querySelector('.modal-foot .btn-primary');
+      var oldHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Saving…'; }
+      try {
+        await SSDB.update('mcqSections/' + s.id, {
+          name: name, courseId: elCourse.value, subject: elSub.value.trim(),
+          timeMin: Math.max(1, SS.num(elTime.value) || 15), active: elActive.checked,
+          createdAt: s.createdAt || new Date().toISOString()
+        });
+        var subj = elSub.value.trim();
+        var marks = Math.max(1, SS.num(elMarks.value) || 1);
+        var neg = Math.max(0, SS.num(elNeg.value));
+        for (var i = 0; i < upd; i++) {
+          var p = list[i], ex = existing[i];
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Updating ' + (i + 1) + '/' + list.length + '…';
+          await SSDB.update('mcqQuestions/' + ex.id, {
+            courseId: elCourse.value, sectionId: s.id, subject: subj,
+            question: p.text,
+            options: { a: p.opts[0] || '', b: p.opts[1] || '', c: p.opts[2] || '', d: p.opts[3] || '' },
+            correct: L[p.ans],
+            marks: marks, negative: neg, active: true,
+            createdAt: ex.createdAt || new Date().toISOString()
+          });
+        }
+        for (var j2 = upd; j2 < list.length; j2++) {
+          var p2 = list[j2];
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Adding ' + (j2 + 1) + '/' + list.length + '…';
+          await SSDB.push('mcqQuestions', {
+            courseId: elCourse.value, sectionId: s.id, subject: subj,
+            question: p2.text,
+            options: { a: p2.opts[0] || '', b: p2.opts[1] || '', c: p2.opts[2] || '', d: p2.opts[3] || '' },
+            correct: L[p2.ans],
+            marks: marks, negative: neg, active: true,
+            createdAt: new Date().toISOString()
+          });
+        }
+        for (var k = 0; k < dels.length; k++) {
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Deleting ' + (k + 1) + '/' + dels.length + '…';
+          await SSDB.remove('mcqQuestions/' + dels[k].id);
+        }
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast('Section saved — ' + upd + ' update, ' + adds + ' new' + (dels.length ? ', ' + dels.length + ' deleted' : ''), 'success');
+        SS.audit(user, 'bulk edit mcq section', name + ' (' + upd + 'u/' + adds + 'n/' + dels.length + 'd)');
+        closeFn();
+      } catch (err) {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast(err.message || 'Could not save section', 'error');
+      }
+    }
+    root.querySelector('#sbeForm').addEventListener('submit', function (e) { e.preventDefault(); save(mobj.close); });
+  }
+
+  document.getElementById('sBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-sact]');
+    if (btn) {
+      var s = sections.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+      if (!s) return;
+      if (btn.getAttribute('data-sact') === 'sedit') openSectionBulkEdit(s);
+      else delSection(s);
+      return;
+    }
+    var tile = e.target.closest('[data-sec]');
+    if (tile) {
+      var id = tile.getAttribute('data-sec');
+      qSecFilter = (qSecFilter === id) ? '' : id;
+      renderSections();
+      renderQuestions();
+    }
+  });
+
+  async function delQuestion(q) {
+    var ok = await SS.confirm('Delete this question?\n"' + excerpt(q.question, 80) + '"', 'Delete Question');
+    if (!ok) return;
+    try {
+      await SSDB.remove('mcqQuestions/' + q.id);
+      SS.toast('Question deleted', 'success');
+      SS.audit(user, 'delete mcq question', excerpt(q.question, 60));
+    } catch (e) { SS.toast(e.message || 'Delete failed', 'error'); }
+  }
+
+  function openQuestionModal(q) {
+    var editing = !!q;
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    function sectionOptsFor(courseId, selected) {
+      var o = '<option value="">— No section —</option>';
+      sections.forEach(function (s) {
+        if (s.courseId !== courseId) return;
+        o += '<option value="' + SS.esc(s.id) + '"' + (selected === s.id ? ' selected' : '') + '>' + SS.esc(s.name || 'Section') + '</option>';
+      });
+      return o;
+    }
+    var opts = q ? (q.options || {}) : {};
+    var mobj = SS.modal({
+      title: editing ? 'Edit Question' : 'Add Question',
+      size: 'lg',
+      body:
+        '<form id="qForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+            '<select class="select" id="qCourse">' + courseOpts + '</select></div>' +
+          '<div class="form-group"><label>Section</label>' +
+            '<select class="select" id="qSection"></select>' +
+            '<div class="form-hint mt-1">Section wahi list student ke practice page me dikhti hai.</div></div>' +
+          '<div class="form-group"><label>Subject</label>' +
+            '<input class="input" id="qSubject" placeholder="e.g. Fundamentals"></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:26px">' +
+            '<input type="checkbox" id="qActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active</label></div>' +
+          '<div class="form-group full"><label>Question <span class="required">*</span></label>' +
+            '<textarea class="textarea" id="qText" rows="3" placeholder="Type the question…"></textarea></div>' +
+          '<div class="form-group"><label>Option A <span class="required">*</span></label>' +
+            '<input class="input" id="qOptA" placeholder="Option A"></div>' +
+          '<div class="form-group"><label>Option B <span class="required">*</span></label>' +
+            '<input class="input" id="qOptB" placeholder="Option B"></div>' +
+          '<div class="form-group"><label>Option C</label>' +
+            '<input class="input" id="qOptC" placeholder="Option C"></div>' +
+          '<div class="form-group"><label>Option D</label>' +
+            '<input class="input" id="qOptD" placeholder="Option D"></div>' +
+          '<div class="form-group"><label>Correct Answer</label>' +
+            '<select class="select" id="qCorrect">' +
+              '<option value="a">A</option><option value="b">B</option>' +
+              '<option value="c">C</option><option value="d">D</option>' +
+            '</select></div>' +
+          '<div class="form-group"><label>Marks</label>' +
+            '<input type="number" class="input" id="qMarks" min="1" value="1"></div>' +
+          '<div class="form-group"><label>Negative Marks</label>' +
+            '<input type="number" class="input" id="qNeg" min="0" step="0.25" value="0">' +
+            '<div class="form-hint mt-1">Marks deducted for a wrong answer (0 = none).</div></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:26px">' +
+            '<input type="checkbox" id="qActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active</label></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: editing ? 'Save Changes' : 'Add Question', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal, close = mobj.close;
+    var elCourse = root.querySelector('#qCourse'), elSub = root.querySelector('#qSubject'),
+        elSec = root.querySelector('#qSection'),
+        elText = root.querySelector('#qText'), elA = root.querySelector('#qOptA'),
+        elB = root.querySelector('#qOptB'), elC = root.querySelector('#qOptC'),
+        elD = root.querySelector('#qOptD'), elCorrect = root.querySelector('#qCorrect'),
+        elMarks = root.querySelector('#qMarks'), elNeg = root.querySelector('#qNeg'),
+        elActive = root.querySelector('#qActive');
+
+    elCourse.addEventListener('change', function () {
+      elSec.innerHTML = sectionOptsFor(elCourse.value, '');
+    });
+
+    if (editing) {
+      elCourse.value = q.courseId || '';
+      elSec.innerHTML = sectionOptsFor(q.courseId || '', q.sectionId || '');
+      elSub.value = q.subject || '';
+      elText.value = q.question || '';
+      elA.value = opts.a || '';
+      elB.value = opts.b || '';
+      elC.value = opts.c || '';
+      elD.value = opts.d || '';
+      elCorrect.value = q.correct || 'a';
+      elMarks.value = q.marks !== undefined && q.marks !== null ? SS.num(q.marks) : 1;
+      elNeg.value = q.negative !== undefined && q.negative !== null ? SS.num(q.negative) : 0;
+      elActive.checked = q.active !== false;
+    } else {
+      elActive.checked = true;
+    }
+    if (!elSec.options.length) elSec.innerHTML = sectionOptsFor(elCourse.value, editing ? (q.sectionId || '') : (qSecFilter || ''));
+    else if (!editing && qSecFilter) { var opt = elSec.querySelector('option[value="' + qSecFilter + '"]'); if (opt) elSec.value = qSecFilter; }
+
+    function save(closeFn) {
+      var courseId = elCourse.value;
+      var text = elText.value.trim();
+      if (!courseId) { SS.toast('Select a course', 'error'); elCourse.focus(); return; }
+      if (!text) { SS.toast('Question text is required', 'error'); elText.focus(); return; }
+      var a = elA.value.trim(), b = elB.value.trim();
+      if (!a || !b) { SS.toast('Options A and B are required', 'error'); return; }
+      var correct = elCorrect.value;
+      var optMap = { a: a, b: b, c: elC.value.trim(), d: elD.value.trim() };
+      if (!optMap[correct]) { SS.toast('The correct answer option is empty — fix it', 'error'); return; }
+      var rec = {
+        courseId: courseId,
+        sectionId: elSec.value || '',
+        subject: elSub.value.trim(),
+        question: text,
+        options: optMap,
+        correct: correct,
+        marks: Math.max(1, SS.num(elMarks.value) || 1),
+        negative: Math.max(0, SS.num(elNeg.value)),
+        active: elActive.checked
+      };
+      if (!editing) rec.createdAt = new Date().toISOString();
+      var after = function () {
+        SS.toast(editing ? 'Question updated' : 'Question added', 'success');
+        SS.audit(user, editing ? 'update mcq question' : 'create mcq question', excerpt(text, 60));
+        closeFn();
+      };
+      var fail = function (e2) { SS.toast(e2.message || 'Could not save question', 'error'); };
+      if (editing) SSDB.update('mcqQuestions/' + q.id, rec).then(after).catch(fail);
+      else SSDB.push('mcqQuestions', rec).then(after).catch(fail);
+    }
+    root.querySelector('#qForm').addEventListener('submit', function (e) { e.preventDefault(); save(close); });
+  }
+
+  /* ================= bulk style edit (row tap — jese bulk import me likhte hain) ================= */
+  function openBulkEdit(q) {
+    var opts = q.options || {};
+    var lines = [String(q.question || '')];
+    lines.push('A. ' + (opts.a || ''));
+    lines.push('B. ' + (opts.b || ''));
+    if (opts.c) lines.push('C. ' + opts.c);
+    if (opts.d) lines.push('D. ' + opts.d);
+    lines.push('Answer: ' + String(q.correct || 'a').toUpperCase());
+
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    function beSecOpts(courseId, selected) {
+      var o = '<option value="">— No section —</option>';
+      sections.forEach(function (s) {
+        if (s.courseId !== courseId) return;
+        o += '<option value="' + SS.esc(s.id) + '"' + (selected === s.id ? ' selected' : '') + '>' + SS.esc(s.name || 'Section') + '</option>';
+      });
+      return o;
+    }
+    var mobj = SS.modal({
+      title: 'Edit Question — Bulk Style',
+      size: 'lg',
+      body:
+        '<form id="beForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+            '<select class="select" id="beCourse">' + courseOpts + '</select></div>' +
+          '<div class="form-group"><label>Section</label>' +
+            '<select class="select" id="beSection"></select></div>' +
+          '<div class="form-group"><label>Subject</label>' +
+            '<input class="input" id="beSubject" placeholder="e.g. Fundamentals"></div>' +
+          '<div class="form-group"><label>Marks</label>' +
+            '<input type="number" class="input" id="beMarks" min="1" value="1"></div>' +
+          '<div class="form-group"><label>Negative Marks</label>' +
+            '<input type="number" class="input" id="beNeg" min="0" step="0.25" value="0"></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:26px">' +
+            '<input type="checkbox" id="beActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active</label></div>' +
+          '<div class="form-group full"><label>Question — bulk format <span class="required">*</span></label>' +
+            '<textarea class="textarea" id="beText" rows="7" style="font-family:ui-monospace,Consolas,monospace;font-size:.85rem;line-height:1.55"></textarea>' +
+            '<div class="form-hint mt-1">Bilkul bulk import jaisa — question line, options (A. / B. / C. / D.) aur last me <b>Answer: A</b>. Text yahi edit karo, live preview niche banega.</div></div>' +
+          '<div class="form-group full" id="bePrev"></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Field-by-field edit', cls: 'btn-ghost', icon: 'fa-pen-to-square', onClick: function (close) { close(); openQuestionModal(q); } },
+        { label: 'Save Changes', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal;
+    var elCourse = root.querySelector('#beCourse'), elSec = root.querySelector('#beSection'),
+        elSub = root.querySelector('#beSubject'), elText = root.querySelector('#beText'),
+        elMarks = root.querySelector('#beMarks'), elNeg = root.querySelector('#beNeg'),
+        elActive = root.querySelector('#beActive'), prev = root.querySelector('#bePrev');
+
+    elCourse.value = q.courseId || '';
+    elSec.innerHTML = beSecOpts(q.courseId || '', q.sectionId || '');
+    elSub.value = q.subject || '';
+    elText.value = lines.join('\n');
+    elMarks.value = q.marks !== undefined && q.marks !== null ? SS.num(q.marks) : 1;
+    elNeg.value = q.negative !== undefined && q.negative !== null ? SS.num(q.negative) : 0;
+    elActive.checked = q.active !== false;
+    prev.innerHTML = bulkPreviewHTML(parseBulkQuestions(elText.value));
+
+    elCourse.addEventListener('change', function () { elSec.innerHTML = beSecOpts(elCourse.value, ''); });
+    elText.addEventListener('input', function () {
+      prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+    });
+
+    function save(closeFn) {
+      if (!elCourse.value) { SS.toast('Select a course', 'error'); elCourse.focus(); return; }
+      var list = parseBulkQuestions(elText.value);
+      if (!list.length) { SS.toast('Invalid format — question, options (A./B.) aur Answer line check karo', 'error'); elText.focus(); return; }
+      if (list.length > 1) { SS.toast('Yahan sirf 1 question edit hota hai — text me ' + list.length + ' questions parse hue. Extra question hata do.', 'error'); elText.focus(); return; }
+      var p = list[0], L = ['a', 'b', 'c', 'd'];
+      var rec = {
+        courseId: elCourse.value,
+        sectionId: elSec.value || '',
+        subject: elSub.value.trim(),
+        question: p.text,
+        options: { a: p.opts[0] || '', b: p.opts[1] || '', c: p.opts[2] || '', d: p.opts[3] || '' },
+        correct: L[p.ans],
+        marks: Math.max(1, SS.num(elMarks.value) || 1),
+        negative: Math.max(0, SS.num(elNeg.value)),
+        active: elActive.checked,
+        createdAt: q.createdAt || new Date().toISOString()
+      };
+      var btnEl = root.querySelector('.modal-foot .btn-primary');
+      var oldHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Saving…'; }
+      var done = function () {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast('Question updated — bulk style', 'success');
+        SS.audit(user, 'update mcq question (bulk)', excerpt(p.text, 60));
+        closeFn();
+      };
+      var fail = function (e2) {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast(e2.message || 'Could not save question', 'error');
+      };
+      SSDB.update('mcqQuestions/' + q.id, rec).then(done).catch(fail);
+    }
+    root.querySelector('#beForm').addEventListener('submit', function (e) { e.preventDefault(); save(mobj.close); });
+  }
+
+  /* ================= bulk import (same system as S.S. Quiz Orbit) ================= */
+  function parseBulkQuestions(raw) {
+    var out = [];
+    var curr = { text: '', opts: [], ans: null };
+    raw.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l; }).forEach(function (l) {
+      var ansMatch = /^(?:ans|answer|correct|uttar|ans\.)[\s:-]*([a-d]|[1-4])/i.exec(l);
+      if (ansMatch) {
+        curr.ans = { 'a': 0, 'b': 1, 'c': 2, 'd': 3, '1': 0, '2': 1, '3': 2, '4': 3 }[ansMatch[1].toLowerCase()];
+        if (curr.text && curr.opts.length >= 2) out.push(curr);
+        curr = { text: '', opts: [], ans: null };
+      } else if (/^(?:[a-d]|[1-4])[\.\)\s-]|\((?:[a-d]|[1-4])\)/i.test(l) && curr.text) {
+        if (curr.opts.length < 4) curr.opts.push(l.replace(/^(?:[a-d]|[1-4])[\.\)\s-]+\s*|^\((?:[a-d]|[1-4])\)\s*/i, '').trim());
+      } else if (curr.opts.length === 0) {
+        /* first line of a question — strip a leading "1. "/"A. " number so numbered question lists parse cleanly */
+        var t = l.replace(/^(?:[a-d]|[1-4])[\.\)][ \t]*/i, '');
+        curr.text = curr.text ? curr.text + ' ' + t : t;
+      }
+    });
+    return out.filter(function (q) { return q.ans !== null && q.ans < q.opts.length && q.opts[q.ans]; });
+  }
+
+  function bulkPreviewHTML(list) {
+    if (!list.length) {
+      return '<div style="margin-top:10px;padding:10px 14px;border:1px dashed rgba(220,60,60,.5);border-radius:10px;background:rgba(220,60,60,.07);font-size:.8rem;color:#c0392b" aria-live="polite">' +
+        '<i class="fa-solid fa-triangle-exclamation"></i> No valid questions found — check the format (question, options, Answer line).</div>';
+    }
+    var items = list.slice(0, 5).map(function (q, i) {
+      return '<div style="padding:4px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.78rem">' +
+        '<b>' + (i + 1) + '.</b> ' + SS.esc(excerpt(q.text, 70)) +
+        ' <span class="badge badge-success">' + ['A', 'B', 'C', 'D'][q.ans] + '</span>' +
+        ' <span class="text-muted">(' + q.opts.length + ' options)</span></div>';
+    }).join('');
+    var more = list.length > 5 ? '<div class="text-muted" style="font-size:.72rem;padding-top:6px">… +' + (list.length - 5) + ' more</div>' : '';
+    return '<div style="margin-top:10px;border:1px solid rgba(46,160,90,.45);border-radius:10px;background:rgba(46,160,90,.07);padding:10px 14px;max-height:170px;overflow-y:auto" aria-live="polite">' +
+      '<div style="font-weight:700;font-size:.8rem;margin-bottom:6px;color:#1e7a46"><i class="fa-solid fa-circle-check"></i> ' +
+      list.length + ' question' + (list.length === 1 ? '' : 's') + ' detected</div>' + items + more + '</div>';
+  }
+
+  /* bank mode: openBulkModal()        — course + section AUTO + paste (Question Bank tab)
+     exam mode: openBulkModal(exam)   — exam fix (row/pen tap), course locked
+     pick mode:  openBulkModal('pick') — toolbar Bulk Import: modal ke andar exam OPTIONAL —
+                 existing exam chuno / “Naya exam banao” (naam likho → exam automatic create) / koi nahi → Question Bank */
+  function openBulkModal(examOpt) {
+    var isPick = examOpt === 'pick';
+    var fixedExam = (examOpt && typeof examOpt === 'object' && examOpt.id) ? examOpt : null;
+    var isExam = isPick || !!fixedExam;
+    var exHasCourse = !!fixedExam && !!(fixedExam.courseId && courses.find(function (x) { return x.id === fixedExam.courseId && x.active !== false; }));
+    var preCourse = fixedExam ? (fixedExam.courseId || qFilter) : qFilter;
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '"' + (preCourse === c.id ? ' selected' : '') + '>' +
+        SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    var examSelHtml = '';
+    if (isPick) {
+      var exOpts = '<option value="">— Koi nahi — Question Bank me import hoga —</option>' +
+        '<option value="__new__">&#10133; Naya exam banao — naam likho</option>';
+      exams.slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }).forEach(function (e2) {
+        var cs = courseShort(e2.courseId);
+        exOpts += '<option value="' + SS.esc(e2.id) + '">' + SS.esc((e2.title || 'Exam') + (cs && cs !== '—' ? ' — ' + cs : '')) + '</option>';
+      });
+      examSelHtml =
+        '<div class="form-group full"><label>Exam <span class="badge badge-success" style="font-size:.62rem;vertical-align:middle"><i class="fa-solid fa-circle-minus"></i> OPTIONAL</span></label>' +
+        '<select class="select" id="bExamSel">' + exOpts + '</select>' +
+        '<div class="form-hint mt-1"><b>Exam chunna optional hai</b> — existing exam chuno (course automatic usi exam ka lock ho jayega), ya <b>“Naya exam banao”</b> select karke neeche naam likho (exam import ke waqt automatic ban jayega), ya <b>kuch mat chuno</b> — phir questions Question Bank me practice section ke roop me jayenge.</div></div>' +
+        '<div id="bNewWrap" style="display:none">' +
+          '<div class="form-group full"><label>Naye exam ka naam <span class="required">*</span></label>' +
+            '<input class="input" id="bNewTitle" placeholder="e.g. ADCA Weekly Online Test 1" autocomplete="off">' +
+            '<div class="form-hint mt-1">Import par <b>naya exam automatic create</b> hoga isi naam se (course = upar wala course) aur saare questions <b>sirf isi exam me</b> serve honge — bank/practice me nahi dikhenge. Exam me negative marking tabhi lagegi jab niche <b>Negative marks &gt; 0</b> ho.</div></div>' +
+          '<div class="form-group"><label>Exam duration (minutes)</label>' +
+            '<input type="number" class="input" id="bNewDur" min="1" value="15"></div>' +
+          '<div class="form-group"><label>Questions to serve</label>' +
+            '<input type="number" class="input" id="bNewCount" min="1" value="10"></div>' +
+        '</div>' +
+        '<div id="bExamCtx" style="display:none"></div>';
+    }
+    var ctxHtml = '';
+    if (fixedExam) {
+      var linkedCount = questions.filter(function (q) { return q.examId === fixedExam.id && q.active !== false; }).length;
+      ctxHtml =
+        '<div class="form-group full" style="border:1px solid rgba(108,59,255,.4);border-radius:10px;padding:10px 14px;font-size:.8rem;line-height:1.6;background:rgba(108,59,255,.07)">' +
+        '<b><i class="fa-solid fa-desktop"></i> ' + SS.esc(fixedExam.title || 'Exam') + '</b> · Course: <b>' + SS.esc(exHasCourse ? courseName(fixedExam.courseId) : '— course select karo —') + '</b> · Is exam me abhi <b>' + linkedCount + '</b> questions hain<br>' +
+        '<span class="badge badge-warn" style="margin-top:6px"><i class="fa-solid fa-lock"></i> Sirf isi exam me</span> Import kiye gaye questions <b>sirf isi exam me</b> serve honge — Question Bank aur student Practice Sections me nahi dikhenge. ' +
+        '<button type="button" class="btn btn-ghost btn-sm" id="bEditExisting" style="margin-top:6px"><i class="fa-solid fa-pen"></i> Existing questions edit / delete karo</button></div>';
+    }
+    var mobj = SS.modal({
+      title: 'Bulk Import Questions',
+      size: 'lg',
+      body:
+        '<form id="bulkForm" novalidate>' +
+        '<div class="form-grid">' +
+          examSelHtml +
+          ctxHtml +
+          '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+            '<select class="select" id="bCourse"' + (isExam && exHasCourse ? ' disabled title="Course is exam se fixed hai"' : '') + '>' + courseOpts + '</select></div>' +
+          (fixedExam ? '' :
+          '<div id="bSecWrap" style="display:contents">' +
+          '<div class="form-group"><label>Section name <span class="required">*</span> <span class="badge badge-success" style="font-size:.62rem;vertical-align:middle"><i class="fa-solid fa-wand-magic-sparkles"></i> AUTO</span></label>' +
+            '<input class="input" id="bSecName" list="bSecList" placeholder="e.g. Chapter 1 — Fundamentals" autocomplete="off">' +
+            '<datalist id="bSecList"></datalist>' +
+            '<div class="form-hint mt-1"><b>Section automatic ban jayega</b> — alag se banane ki zaroorat nahi. Same name ka section is course me pehle se hai to usi me add hoga (duplicate nahi banega). Ye questions student portal me ek practice section ke roop me dikhenge.</div></div>' +
+          '<div class="form-group"><label>Section time (minutes)</label>' +
+            '<input type="number" class="input" id="bSecTime" min="1" value="15"></div></div>') +
+          '<div class="form-group"><label>Subject (optional — applied to all)</label>' +
+            '<input class="input" id="bSubject" placeholder="e.g. Fundamentals"></div>' +
+          '<div class="form-group"><label>Marks per question</label>' +
+            '<input type="number" class="input" id="bMarks" min="1" value="1"></div>' +
+          '<div class="form-group"><label>Negative marks (optional)</label>' +
+            '<input type="number" class="input" id="bNeg" min="0" step="0.25" value="' + (fixedExam && fixedExam.negativeMarking ? '0.25' : '0') + '"></div>' +
+          '<div class="form-group full"><label>Paste your questions <span class="required">*</span></label>' +
+            '<textarea class="textarea" id="bText" rows="12" style="font-family:ui-monospace,Consolas,monospace;font-size:.85rem;line-height:1.55" ' +
+            'placeholder="Question text&#10;A. First option&#10;B. Second option&#10;C. Third option&#10;D. Fourth option&#10;Answer: A&#10;&#10;Next question text&#10;Ans: B"></textarea>' +
+            '<div class="form-hint mt-1">Ek ke neeche ek question likho — question line, options (A. / a) / (a) / 1. — sab chalega), phir answer line. ' +
+            'Answer keywords: <b>Answer</b>, <b>Ans</b>, <b>Correct</b>, <b>Uttar</b> — jaise "Answer: C" ya "Ans - 3".</div></div>' +
+          '<div class="form-group full" style="border:1px dashed rgba(128,128,128,.45);border-radius:10px;padding:10px 14px;font-size:.78rem;line-height:1.7;background:rgba(128,128,128,.06)">' +
+            '<b><i class="fa-solid fa-circle-info"></i> Example</b><br>' +
+            'What is the full form of CPU?<br>A. Central Processing Unit<br>B. Computer Personal Unit<br>' +
+            'C. Central Print Unit<br>D. Control Program Unit<br>Answer: A</div>' +
+          '<div class="form-group full" id="bPrev"></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: 'Import Questions', cls: 'btn-primary', icon: 'fa-file-import', onClick: function (close) { doImport(close); } }
+      ]
+    });
+    var root = mobj.modal;
+    var elText = root.querySelector('#bText');
+    var prev = root.querySelector('#bPrev');
+    var elBCourse = root.querySelector('#bCourse');
+
+    if (isPick) {
+      /* pick mode — exam OPTIONAL: existing exam / naya exam (naam likho) / koi nahi → bank.
+         Course lock + section fields + naye exam fields, sab selection ke hisaab se toggle hote hain */
+      var elExamSel = root.querySelector('#bExamSel');
+      var elExamCtx = root.querySelector('#bExamCtx');
+      var elBSecName = root.querySelector('#bSecName');
+      var secList = root.querySelector('#bSecList');
+      function fillSecList(cId) {
+        var names = [];
+        sections.forEach(function (s) {
+          if (s.courseId === cId && s.name && names.indexOf(s.name) === -1) names.push(s.name);
+        });
+        secList.innerHTML = names.map(function (n) { return '<option value="' + SS.esc(n) + '"></option>'; }).join('');
+      }
+      fillSecList(elBCourse.value);
+      if (qSecFilter) {
+        var fsx = sections.find(function (s) { return s.id === qSecFilter; });
+        if (fsx && fsx.name) elBSecName.value = fsx.name;
+      }
+      elBCourse.addEventListener('change', function () { fillSecList(elBCourse.value); });
+      elExamSel.addEventListener('change', function () { onExamPick(); });
+      function onExamPick() {
+        var v = elExamSel.value;
+        var newWrap = root.querySelector('#bNewWrap');
+        var secWrap = root.querySelector('#bSecWrap');
+        newWrap.style.display = (v === '__new__') ? 'contents' : 'none';
+        if (v === '__new__') {
+          /* naya exam — course user chunta hai (isi course ka exam banega), section fields hide */
+          secWrap.style.display = 'none';
+          elExamCtx.style.display = 'none';
+          elExamCtx.innerHTML = '';
+          elBCourse.disabled = false;
+          elBCourse.title = '';
+          root.querySelector('#bNeg').value = '0';
+          var ti = root.querySelector('#bNewTitle');
+          if (ti) setTimeout(function () { ti.focus(); }, 80);
+          return;
+        }
+        if (!v) {
+          /* exam optional — koi nahi chuna → Question Bank path: section fields dikhao, course free */
+          secWrap.style.display = 'contents';
+          elExamCtx.style.display = 'none';
+          elExamCtx.innerHTML = '';
+          elBCourse.disabled = false;
+          elBCourse.title = '';
+          root.querySelector('#bNeg').value = '0';
+          return;
+        }
+        /* existing exam — course automatic lock + live context box */
+        secWrap.style.display = 'none';
+        var ex = exams.find(function (x) { return x.id === v; });
+        if (!ex) return;
+        var hasC = !!(ex.courseId && courses.find(function (x) { return x.id === ex.courseId && x.active !== false; }));
+        elBCourse.value = hasC ? ex.courseId : (ex.courseId || '');
+        elBCourse.disabled = hasC;
+        elBCourse.title = hasC ? 'Course is exam se fixed hai' : '';
+        root.querySelector('#bNeg').value = ex.negativeMarking ? '0.25' : '0';
+        var cnt = questions.filter(function (q) { return q.examId === ex.id && q.active !== false; }).length;
+        elExamCtx.style.display = 'contents';
+        elExamCtx.innerHTML =
+          '<div class="form-group full" style="border:1px solid rgba(108,59,255,.4);border-radius:10px;padding:10px 14px;font-size:.8rem;line-height:1.6;background:rgba(108,59,255,.07)">' +
+          '<b><i class="fa-solid fa-desktop"></i> ' + SS.esc(ex.title || 'Exam') + '</b> · Course: <b>' + SS.esc(hasC ? courseName(ex.courseId) : '— course select karo —') + '</b> · Is exam me abhi <b>' + cnt + '</b> questions hain<br>' +
+          '<span class="badge badge-warn" style="margin-top:6px"><i class="fa-solid fa-lock"></i> Sirf isi exam me</span> Import kiye gaye questions <b>sirf isi exam me</b> serve honge — Question Bank aur student Practice Sections me nahi dikhenge. ' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="bEditDyn" style="margin-top:6px"><i class="fa-solid fa-pen"></i> Existing questions edit / delete karo</button></div>';
+        var dyn = elExamCtx.querySelector('#bEditDyn');
+        if (dyn) dyn.addEventListener('click', function () { mobj.close(); openExamBulkEditor(ex); });
+      }
+      onExamPick();   /* default "" — optional state initialize */
+
+      /* live dropdowns — agar modal data load hone se pehle khul gaya (ya data baad me badle),
+         to exam + course options apne aap refresh ho jate hain (current selection preserved) */
+      var lastExamCount = -1, lastCourseCount = -1;
+      var livePoll = setInterval(function () {
+        if (!elExamSel.isConnected) { clearInterval(livePoll); return; }
+        if (exams.length !== lastExamCount) {
+          lastExamCount = exams.length;
+          var keep = elExamSel.value;
+          var opts = '<option value="">— Koi nahi — Question Bank me import hoga —</option>' +
+            '<option value="__new__">&#10133; Naya exam banao — naam likho</option>';
+          exams.slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }).forEach(function (e2) {
+            var cs = courseShort(e2.courseId);
+            opts += '<option value="' + SS.esc(e2.id) + '">' + SS.esc((e2.title || 'Exam') + (cs && cs !== '—' ? ' — ' + cs : '')) + '</option>';
+          });
+          elExamSel.innerHTML = opts;
+          if (keep && (keep === '__new__' || exams.find(function (x) { return x.id === keep; }))) elExamSel.value = keep;
+          if (elExamSel.value !== keep) onExamPick();   /* selection gayab tha — panels re-sync */
+        }
+        if (courses.length !== lastCourseCount) {
+          lastCourseCount = courses.length;
+          var keepC = elBCourse.value;
+          var cOpts = '<option value="">— Select course —</option>';
+          courses.forEach(function (c) {
+            if (c.active === false) return;
+            cOpts += '<option value="' + SS.esc(c.id) + '"' + (preCourse === c.id ? ' selected' : '') + '>' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+          });
+          elBCourse.innerHTML = cOpts;
+          var tgt = keepC || preCourse || '';
+          if (tgt && courses.find(function (x) { return x.id === tgt; })) elBCourse.value = tgt;
+          if (elExamSel.value && elExamSel.value !== '__new__') onExamPick();   /* course lock/value re-sync */
+        }
+      }, 400);
+    } else if (!isExam) {
+      /* section AUTO — naam type karo, import par section automatic ban jata hai */
+      var elBSecName = root.querySelector('#bSecName');
+      var secList = root.querySelector('#bSecList');
+      function fillSecList(courseId) {
+        var names = [];
+        sections.forEach(function (s) {
+          if (s.courseId === courseId && s.name && names.indexOf(s.name) === -1) names.push(s.name);
+        });
+        secList.innerHTML = names.map(function (n) { return '<option value="' + SS.esc(n) + '"></option>'; }).join('');
+      }
+      fillSecList(elBCourse.value);
+      if (qSecFilter) {
+        var fs = sections.find(function (s) { return s.id === qSecFilter; });
+        if (fs && fs.name) elBSecName.value = fs.name;
+      }
+      elBCourse.addEventListener('change', function () { fillSecList(elBCourse.value); });
+    } else {
+      /* fixed exam mode — existing questions ka purana bulk editor secondary path */
+      var ebBtn = root.querySelector('#bEditExisting');
+      if (ebBtn) ebBtn.addEventListener('click', function () { mobj.close(); openExamBulkEditor(fixedExam); });
+    }
+
+    elText.addEventListener('input', function () {
+      prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+    });
+
+    async function doImport(closeFn) {
+      var targetExam = fixedExam;
+      var examCreated = false;
+      var courseId = root.querySelector('#bCourse').value;
+      if (!courseId) { SS.toast('Select a course', 'error'); root.querySelector('#bCourse').focus(); return; }
+      var list = parseBulkQuestions(elText.value);
+      if (!list.length) { SS.toast('Invalid Format — no valid questions found. Follow the example format.', 'error'); elText.focus(); return; }
+      var subject = root.querySelector('#bSubject').value.trim();
+      var marks = Math.max(1, SS.num(root.querySelector('#bMarks').value) || 1);
+      var neg = Math.max(0, SS.num(root.querySelector('#bNeg').value));
+      var L = ['a', 'b', 'c', 'd'];
+      var btnEl = root.querySelector('.modal-foot .btn-primary');
+      var oldHtml = btnEl.innerHTML;
+
+      if (isPick) {
+        var selV = root.querySelector('#bExamSel').value;
+        if (selV === '__new__') {
+          /* naya exam — pehle exam create karo, phir questions usi me import honge */
+          var nt = root.querySelector('#bNewTitle').value.trim();
+          if (!nt) { SS.toast('Naye exam ka naam likho — exam automatic ban jayega', 'error'); root.querySelector('#bNewTitle').focus(); return; }
+          btnEl.disabled = true;
+          btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Creating exam…';
+          var newId = null;
+          try {
+            newId = await SSDB.push('onlineExams', {
+              title: nt,
+              courseId: courseId,
+              durationMin: Math.max(1, SS.num(root.querySelector('#bNewDur').value) || 15),
+              questionCount: Math.max(1, SS.num(root.querySelector('#bNewCount').value) || 10),
+              negativeMarking: neg > 0,
+              active: true,
+              createdAt: new Date().toISOString()
+            });
+          } catch (er) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = oldHtml;
+            SS.toast(er.message || 'Could not create exam', 'error');
+            return;
+          }
+          targetExam = { id: newId, title: nt };
+          examCreated = true;
+          SS.audit(user, 'create online exam (bulk import)', nt);
+        } else if (selV) {
+          targetExam = exams.find(function (x) { return x.id === selV; }) || null;
+          if (!targetExam) { SS.toast('Exam nahi mila — dobara chuno', 'error'); root.querySelector('#bExamSel').focus(); return; }
+        } else {
+          targetExam = null;   /* exam optional — questions Question Bank me jayenge */
+        }
+      }
+
+      /* section AUTO — sirf bank path me (jab koi exam target nahi — exam questions ka koi section nahi hota) */
+      var sectionId = '', sectionLabel = '', secNew = false;
+      if (!targetExam) {
+        var nm = root.querySelector('#bSecName').value.trim();
+        var tmin = Math.max(1, SS.num(root.querySelector('#bSecTime').value) || 15);
+        if (!nm) {
+          var cN = sections.filter(function (s) { return s.courseId === courseId; }).length + 1;
+          var used = sections.map(function (s) { return String(s.name || '').trim().toLowerCase(); });
+          nm = 'Section ' + cN;
+          while (used.indexOf(nm.toLowerCase()) !== -1) { cN++; nm = 'Section ' + cN; }
+        }
+        var match = sections.find(function (s) {
+          return s.courseId === courseId && String(s.name || '').trim().toLowerCase() === nm.toLowerCase();
+        });
+        try {
+          if (match) {
+            sectionId = match.id;
+            sectionLabel = match.name;
+          } else {
+            sectionId = await SSDB.push('mcqSections', {
+              name: nm, courseId: courseId, subject: subject,
+              timeMin: tmin, active: true, createdAt: new Date().toISOString()
+            });
+            sectionLabel = nm + ' (' + tmin + ' min)';
+            secNew = true;
+            SS.audit(user, 'create mcq section (auto)', nm);
+          }
+        } catch (se) { SS.toast(se.message || 'Could not create section', 'error'); return; }
+      }
+
+      btnEl.disabled = true;
+      var done = 0;
+      for (var i = 0; i < list.length; i++) {
+        var q = list[i];
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Importing ' + (i + 1) + '/' + list.length + '…';
+        try {
+          var rec = {
+            courseId: courseId,
+            sectionId: sectionId || '',
+            subject: subject,
+            question: q.text,
+            options: { a: q.opts[0] || '', b: q.opts[1] || '', c: q.opts[2] || '', d: q.opts[3] || '' },
+            correct: L[q.ans],
+            marks: marks,
+            negative: neg,
+            active: true,
+            createdAt: new Date().toISOString()
+          };
+          if (targetExam) rec.examId = targetExam.id;   /* exam mode — ye question sirf isi exam me serve hoga */
+          await SSDB.push('mcqQuestions', rec);
+          done++;
+        } catch (err) {
+          SS.toast('Stopped at question ' + (i + 1) + ': ' + (err.message || 'save failed'), 'error');
+          break;
+        }
+      }
+      btnEl.disabled = false;
+      btnEl.innerHTML = oldHtml;
+      if (done > 0) {
+        if (targetExam) {
+          SS.toast(done + ' question' + (done === 1 ? '' : 's') + ' imported into exam "' + (targetExam.title || 'Exam') + '"' + (examCreated ? ' — naya exam ban gaya' : '') + ' — ye sirf isi exam me serve honge', 'success');
+          SS.audit(user, 'bulk import exam questions', done + ' questions → ' + (targetExam.title || 'Exam') + (examCreated ? ' (naya exam)' : ''));
+        } else {
+          SS.toast(done + ' question' + (done === 1 ? '' : 's') + ' imported' + (sectionLabel ? ' into section "' + sectionLabel + '"' + (secNew ? ' — section auto-created' : ' (existing section)') : ''), 'success');
+          SS.audit(user, 'bulk import mcq questions', done + ' questions' + (sectionLabel ? ' → ' + sectionLabel : ''));
+        }
+        closeFn();
+      }
+    }
+    root.querySelector('#bulkForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      doImport(mobj.close);
+    });
+  }
+
+  /* ================= online exams ================= */
+  function renderExams() {
+    if (!exams.length) {
+      eBody.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-desktop', 'No online exams configured yet — Add Exam se banao, phir row par tap karke bulk questions paste karo') + '</td></tr>';
+      return;
+    }
+    eBody.innerHTML = exams.slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); })
+      .map(function (e2) {
+        var linked = questions.filter(function (q) { return q.examId === e2.id && q.active !== false; }).length;
+        return '<tr data-eid="' + SS.esc(e2.id) + '" title="Tap — is exam ka Bulk Import page khulega (naye questions paste karo)">' +
+          '<td><b>' + SS.esc(e2.title || 'Untitled exam') + '</b></td>' +
+          '<td>' + SS.esc(courseShort(e2.courseId)) + '</td>' +
+          '<td>' + SS.num(e2.durationMin) + ' min</td>' +
+          '<td>' + SS.num(e2.questionCount) + (linked ? ' <span class="badge badge-info" title="Is exam ke apne questions — sirf isi exam me serve hote hain">' + linked + ' linked</span>' : '') + '</td>' +
+          '<td>' + (e2.negativeMarking
+            ? '<span class="badge badge-danger"><i class="fa-solid fa-minus"></i> NEGATIVE</span>'
+            : '<span class="badge badge-success">STANDARD</span>') + '</td>' +
+          '<td><label style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
+            '<input type="checkbox" data-toggle="' + SS.esc(e2.id) + '"' + (e2.active === false ? '' : ' checked') +
+              ' style="width:18px;height:18px;accent-color:var(--primary);cursor:pointer" aria-label="Toggle active"> Active</label></td>' +
+          '<td><div class="table-actions">' +
+            '<button class="btn btn-ghost btn-sm" data-act="eedit" data-id="' + SS.esc(e2.id) + '" title="Bulk Import — is exam me naye questions paste karo" aria-label="Bulk import questions"><i class="fa-solid fa-pen"></i></button>' +
+            '<button class="btn btn-ghost btn-sm" data-act="eset" data-id="' + SS.esc(e2.id) + '" title="Exam settings — title, course, duration, marking" aria-label="Exam settings"><i class="fa-solid fa-gear"></i></button>' +
+            '<button class="btn btn-danger btn-sm" data-act="edel" data-id="' + SS.esc(e2.id) + '" aria-label="Delete exam"><i class="fa-solid fa-trash"></i></button>' +
+          '</div></td></tr>';
+      }).join('');
+  }
+
+  eBody.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (btn) {
+      var e2 = exams.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+      if (!e2) return;
+      var act = btn.getAttribute('data-act');
+      if (act === 'eedit') openBulkModal(e2);            /* pen tap — is exam ka Bulk Import page (paste + import) */
+      else if (act === 'eset') openExamModal(e2);        /* gear — exam settings */
+      else delExam(e2);
+      return;
+    }
+    if (e.target.closest('[data-toggle]') || e.target.closest('input')) return; /* active checkbox — row tap skip */
+    /* row tap — bulk import page (jese bank tab me row tap = bulk style edit) */
+    var tr = e.target.closest('tr[data-eid]');
+    if (!tr) return;
+    var ex = exams.find(function (x) { return x.id === tr.getAttribute('data-eid'); });
+    if (ex) openBulkModal(ex);
+  });
+
+  /* exam ke EXISTING questions ka purana bulk editor — Bulk Import modal ke "Edit existing" button se khulta hai.
+     Ye questions examId se sirf isi exam se linked hain — Question Bank tab aur student Practice Sections me nahi dikhte. */
+  function openExamBulkEditor(exam) {
+    var L = ['a', 'b', 'c', 'd'];
+    function linkedQuestions() {
+      return questions.filter(function (q) { return q.examId === exam.id; })
+        .sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
+    }
+    function qToBlock(q) {
+      var o = q.options || {};
+      var ls = [String(q.question || '')];
+      ls.push('A. ' + (o.a || ''));
+      ls.push('B. ' + (o.b || ''));
+      if (o.c) ls.push('C. ' + o.c);
+      if (o.d) ls.push('D. ' + o.d);
+      ls.push('Answer: ' + String(q.correct || 'a').toUpperCase());
+      return ls.join('\n');
+    }
+    var hasCourse = !!(exam.courseId && courses.find(function (x) { return x.id === exam.courseId && x.active !== false; }));
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '"' + (exam.courseId === c.id ? ' selected' : '') + '>' +
+        SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    var first = linkedQuestions()[0] || {};
+    var mobj = SS.modal({
+      title: 'Exam Questions — Edit / Delete',
+      size: 'lg',
+      body:
+        '<form id="ebeForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group full" style="border:1px solid rgba(108,59,255,.4);border-radius:10px;padding:10px 14px;font-size:.8rem;line-height:1.6;background:rgba(108,59,255,.07)">' +
+            '<b><i class="fa-solid fa-desktop"></i> ' + SS.esc(exam.title || 'Exam') + '</b> · Course: <b>' + SS.esc(hasCourse ? courseName(exam.courseId) : '— set nahi') + '</b> · Is exam me abhi <b>' + linkedQuestions().length + '</b> questions hain<br>' +
+            '<span class="badge badge-warn" style="margin-top:6px"><i class="fa-solid fa-lock"></i> Sirf isi exam me</span> Ye questions Question Bank aur student Practice Sections me <b>nahi</b> dikhte — student ko is exam me hi milenge.</div>' +
+          '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+            '<select class="select" id="ebeCourse"' + (hasCourse ? ' disabled title="Course is exam se fixed hai"' : '') + '>' + courseOpts + '</select></div>' +
+          '<div class="form-group"><label>Subject (optional — applied to all)</label>' +
+            '<input class="input" id="ebeSubject" placeholder="e.g. Fundamentals"></div>' +
+          '<div class="form-group"><label>Marks per question</label>' +
+            '<input type="number" class="input" id="ebeMarks" min="1" value="1"></div>' +
+          '<div class="form-group"><label>Negative marks (optional)</label>' +
+            '<input type="number" class="input" id="ebeNeg" min="0" step="0.25" value="0"></div>' +
+          '<div class="form-group full"><label>Is exam ke saare questions — bulk format <span class="required">*</span></label>' +
+            '<textarea class="textarea" id="ebeText" rows="14" style="font-family:ui-monospace,Consolas,monospace;font-size:.85rem;line-height:1.55"></textarea>' +
+            '<div class="form-hint mt-1">Question edit karo, naya question <b>niche likh kar add</b> karo, ya question ki line hata do (save par wo question delete hoga). Har question ke beech ek khali line rakho — question, A./B./C./D. options, phir <b>Answer: A</b>.</div></div>' +
+          '<div class="form-group full" id="ebePrev"></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: linkedQuestions().length ? 'Save Questions' : 'Import Questions', cls: 'btn-primary', icon: linkedQuestions().length ? 'fa-check' : 'fa-file-import', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal;
+    var elCourse = root.querySelector('#ebeCourse'), elSub = root.querySelector('#ebeSubject'),
+        elMarks = root.querySelector('#ebeMarks'), elNeg = root.querySelector('#ebeNeg'),
+        elText = root.querySelector('#ebeText'), prev = root.querySelector('#ebePrev');
+
+    elSub.value = first.subject || '';
+    elMarks.value = first.marks !== undefined && first.marks !== null ? SS.num(first.marks) : 1;
+    elNeg.value = first.negative !== undefined && first.negative !== null ? SS.num(first.negative) : 0;
+    elText.value = linkedQuestions().map(qToBlock).join('\n\n');
+    prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+
+    elText.addEventListener('input', function () {
+      prev.innerHTML = elText.value.trim() ? bulkPreviewHTML(parseBulkQuestions(elText.value)) : '';
+    });
+
+    async function save(closeFn) {
+      if (!elCourse.value) { SS.toast('Select a course', 'error'); if (!elCourse.disabled) elCourse.focus(); return; }
+      var list = parseBulkQuestions(elText.value);
+      if (!list.length) { SS.toast('Invalid format — question, options (A./B.) aur Answer line check karo', 'error'); elText.focus(); return; }
+      var existing = linkedQuestions();
+      var upd = Math.min(list.length, existing.length);
+      var adds = Math.max(0, list.length - existing.length);
+      var dels = existing.slice(list.length);
+      if (upd || dels.length) {
+        var okc = await SS.confirm(
+          'Exam "' + (exam.title || '') + '" ke questions save karein?\n\n' + upd + ' question update · ' + adds + ' new add' +
+          (dels.length ? ' · ' + dels.length + ' DELETE (textarea se hataye gaye)' : '') +
+          '\n\nDhyan do: hataye gaye questions database se permanently delete honge.',
+          'Save Exam Questions');
+        if (!okc) return;
+      }
+      var btnEl = root.querySelector('.modal-foot .btn-primary');
+      var oldHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Saving…'; }
+      try {
+        var subj = elSub.value.trim();
+        var marks = Math.max(1, SS.num(elMarks.value) || 1);
+        var neg = Math.max(0, SS.num(elNeg.value));
+        for (var i = 0; i < upd; i++) {
+          var p = list[i], ex = existing[i];
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Saving ' + (i + 1) + '/' + list.length + '…';
+          await SSDB.update('mcqQuestions/' + ex.id, {
+            courseId: elCourse.value, examId: exam.id, sectionId: '', subject: subj,
+            question: p.text,
+            options: { a: p.opts[0] || '', b: p.opts[1] || '', c: p.opts[2] || '', d: p.opts[3] || '' },
+            correct: L[p.ans],
+            marks: marks, negative: neg, active: true,
+            createdAt: ex.createdAt || new Date().toISOString()
+          });
+        }
+        for (var j2 = upd; j2 < list.length; j2++) {
+          var p2 = list[j2];
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Adding ' + (j2 + 1) + '/' + list.length + '…';
+          await SSDB.push('mcqQuestions', {
+            courseId: elCourse.value, examId: exam.id, sectionId: '', subject: subj,
+            question: p2.text,
+            options: { a: p2.opts[0] || '', b: p2.opts[1] || '', c: p2.opts[2] || '', d: p2.opts[3] || '' },
+            correct: L[p2.ans],
+            marks: marks, negative: neg, active: true,
+            createdAt: new Date().toISOString()
+          });
+        }
+        for (var k = 0; k < dels.length; k++) {
+          if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Deleting ' + (k + 1) + '/' + dels.length + '…';
+          await SSDB.remove('mcqQuestions/' + dels[k].id);
+        }
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast('Exam questions saved — ' + upd + ' update, ' + adds + ' new' + (dels.length ? ', ' + dels.length + ' deleted' : ''), 'success');
+        SS.audit(user, 'bulk save exam questions', (exam.title || '') + ' (' + upd + 'u/' + adds + 'n/' + dels.length + 'd)');
+        closeFn();
+      } catch (err) {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+        SS.toast(err.message || 'Could not save exam questions', 'error');
+      }
+    }
+    root.querySelector('#ebeForm').addEventListener('submit', function (e) { e.preventDefault(); save(mobj.close); });
+  }
+
+  eBody.addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-toggle]');
+    if (!cb) return;
+    var e2 = exams.find(function (x) { return x.id === cb.getAttribute('data-toggle'); });
+    if (!e2) return;
+    SSDB.update('onlineExams/' + e2.id, { active: cb.checked }).then(function () {
+      e2.active = cb.checked;
+      SS.toast('Exam "' + (e2.title || '') + '" is now ' + (cb.checked ? 'ACTIVE' : 'HIDDEN'), cb.checked ? 'success' : 'info');
+      SS.audit(user, 'toggle online exam', e2.title || e2.id);
+    }).catch(function (err) {
+      cb.checked = !cb.checked;
+      SS.toast(err.message || 'Could not update', 'error');
+    });
+  });
+
+  async function delExam(e2) {
+    var ok = await SS.confirm('Delete online exam "' + e2.title + '"? Question bank entries are kept.', 'Delete Online Exam');
+    if (!ok) return;
+    try {
+      await SSDB.remove('onlineExams/' + e2.id);
+      SS.toast('Exam deleted', 'success');
+      SS.audit(user, 'delete online exam', e2.title || e2.id);
+    } catch (err) { SS.toast(err.message || 'Delete failed', 'error'); }
+  }
+
+  function openExamModal(e2) {
+    var editing = !!e2;
+    var courseOpts = '<option value="">— Select course —</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    var mobj = SS.modal({
+      title: editing ? 'Edit Online Exam' : 'Add Online Exam',
+      body:
+        '<form id="eForm" novalidate>' +
+        '<div class="form-group"><label>Title <span class="required">*</span></label>' +
+          '<input class="input" id="eTitle" placeholder="e.g. ADCA Weekly Online Test 1"></div>' +
+        '<div class="form-group"><label>Course <span class="required">*</span></label>' +
+          '<select class="select" id="eCourse">' + courseOpts + '</select></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Duration (minutes)</label>' +
+            '<input type="number" class="input" id="eDuration" min="1" value="15"></div>' +
+          '<div class="form-group"><label>Questions to serve</label>' +
+            '<input type="number" class="input" id="eCount" min="1" value="10">' +
+            '<div class="form-hint mt-1">Randomly picked from the question bank for this course.</div></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer">' +
+            '<input type="checkbox" id="eNegative" style="width:18px;height:18px;accent-color:var(--primary)"> Negative marking</label></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer">' +
+            '<input type="checkbox" id="eActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active</label></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: editing ? 'Save Changes' : 'Add Exam', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal, close = mobj.close;
+    var elTitle = root.querySelector('#eTitle'), elCourse = root.querySelector('#eCourse'),
+        elDur = root.querySelector('#eDuration'), elCount = root.querySelector('#eCount'),
+        elNeg = root.querySelector('#eNegative'), elActive = root.querySelector('#eActive');
+
+    if (editing) {
+      elTitle.value = e2.title || '';
+      elCourse.value = e2.courseId || '';
+      elDur.value = e2.durationMin !== undefined && e2.durationMin !== null ? SS.num(e2.durationMin) : 15;
+      elCount.value = e2.questionCount !== undefined && e2.questionCount !== null ? SS.num(e2.questionCount) : 10;
+      elNeg.checked = !!e2.negativeMarking;
+      elActive.checked = e2.active !== false;
+    } else {
+      elActive.checked = true;
+    }
+
+    function save(closeFn) {
+      var title = elTitle.value.trim();
+      if (!title) { SS.toast('Title is required', 'error'); elTitle.focus(); return; }
+      if (!elCourse.value) { SS.toast('Select a course', 'error'); elCourse.focus(); return; }
+      var rec = {
+        title: title,
+        courseId: elCourse.value,
+        durationMin: Math.max(1, SS.num(elDur.value) || 15),
+        questionCount: Math.max(1, SS.num(elCount.value) || 10),
+        negativeMarking: elNeg.checked,
+        active: elActive.checked,
+        createdAt: editing && e2.createdAt ? e2.createdAt : new Date().toISOString()
+      };
+      var after = function () {
+        SS.toast(editing ? 'Exam updated' : 'Exam created', 'success');
+        SS.audit(user, editing ? 'update online exam' : 'create online exam', title);
+        closeFn();
+      };
+      var fail = function (err) { SS.toast(err.message || 'Could not save exam', 'error'); };
+      if (editing) SSDB.update('onlineExams/' + e2.id, rec).then(after).catch(fail);
+      else SSDB.push('onlineExams', rec).then(after).catch(fail);
+    }
+    root.querySelector('#eForm').addEventListener('submit', function (e) { e.preventDefault(); save(close); });
+  }
+
+  /* ================= attempts ================= */
+  function filteredAttempts() {
+    return attempts.filter(function (a) { return !aFilter || a.examId === aFilter; })
+      .sort(function (a, b) { return String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')); });
+  }
+
+  function renderAttempts() {
+    var rows = filteredAttempts();
+    if (!rows.length) {
+      aBody.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-chart-simple', 'No attempts recorded yet') + '</td></tr>';
+      return;
+    }
+    aBody.innerHTML = rows.map(function (a) {
+      var total = SS.num(a.total);
+      var pct = total > 0 ? Math.round((SS.num(a.score) / total) * 100) : 0;
+      return '<tr>' +
+        '<td><b>' + SS.esc(a.studentName || '—') + '</b></td>' +
+        '<td>' + SS.esc(a.examTitle || '—') + '</td>' +
+        '<td style="font-weight:700">' + SS.num(a.score) + ' / ' + total + '</td>' +
+        '<td><span class="text-success" style="font-weight:700">' + SS.num(a.correct) + '</span> / <span class="text-danger" style="font-weight:700">' + SS.num(a.wrong) + '</span></td>' +
+        '<td>' + (SS.num(a.negativeApplied) ? '<span class="badge badge-danger">-' + SS.num(a.negativeApplied) + '</span>' : '<span class="text-muted">—</span>') + '</td>' +
+        '<td><span class="badge ' + (pct >= 40 ? 'badge-success' : 'badge-danger') + '">' + pct + '%</span></td>' +
+        '<td class="text-muted">' + SS.dateTimeFmt(a.submittedAt) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  /* ================= exports + wiring ================= */
+  document.getElementById('qCsv').addEventListener('click', function () {
+    var rows = questions.filter(function (q) { return !q.examId && (!qFilter || q.courseId === qFilter); });
+    if (!rows.length) { SS.toast('No questions to export', 'info'); return; }
+    var csv = SS.toCSV([
+      { key: 'course', label: 'Course', fmt: function (q) { return courseName(q.courseId); } },
+      { key: 'subject', label: 'Subject' },
+      { key: 'question', label: 'Question' },
+      { key: 'oa', label: 'Option A', fmt: function (q) { return (q.options || {}).a || ''; } },
+      { key: 'ob', label: 'Option B', fmt: function (q) { return (q.options || {}).b || ''; } },
+      { key: 'oc', label: 'Option C', fmt: function (q) { return (q.options || {}).c || ''; } },
+      { key: 'od', label: 'Option D', fmt: function (q) { return (q.options || {}).d || ''; } },
+      { key: 'correct', label: 'Correct' },
+      { key: 'marks', label: 'Marks', fmt: function (q) { return SS.num(q.marks); } },
+      { key: 'negative', label: 'Negative', fmt: function (q) { return SS.num(q.negative); } },
+      { key: 'active', label: 'Active', fmt: function (q) { return q.active === false ? 'no' : 'yes'; } }
+    ], rows);
+    SS.download('ssice-mcq-questions-' + SS.today() + '.csv', csv);
+    SS.toast('Questions exported', 'success');
+  });
+
+  document.getElementById('aCsv').addEventListener('click', function () {
+    var rows = filteredAttempts();
+    if (!rows.length) { SS.toast('No attempts to export', 'info'); return; }
+    var csv = SS.toCSV([
+      { key: 'studentName', label: 'Student' },
+      { key: 'examTitle', label: 'Exam' },
+      { key: 'score', label: 'Score', fmt: function (a) { return SS.num(a.score); } },
+      { key: 'total', label: 'Total', fmt: function (a) { return SS.num(a.total); } },
+      { key: 'correct', label: 'Correct', fmt: function (a) { return SS.num(a.correct); } },
+      { key: 'wrong', label: 'Wrong', fmt: function (a) { return SS.num(a.wrong); } },
+      { key: 'negativeApplied', label: 'Negative Applied', fmt: function (a) { return SS.num(a.negativeApplied); } },
+      { key: 'pct', label: 'Percentage', fmt: function (a) { var t = SS.num(a.total); return t > 0 ? Math.round((SS.num(a.score) / t) * 100) : 0; } },
+      { key: 'submittedAt', label: 'Submitted', fmt: function (a) { return a.submittedAt || ''; } }
+    ], rows);
+    SS.download('ssice-online-attempts-' + SS.today() + '.csv', csv);
+    SS.toast('Attempts exported', 'success');
+  });
+
+  qCourseSel.addEventListener('change', function () { qFilter = this.value; renderQuestions(); });
+  aExamSel.addEventListener('change', function () { aFilter = this.value; renderAttempts(); });
+  document.getElementById('qAdd').addEventListener('click', function () { openQuestionModal(null); });
+  document.getElementById('qBulk').addEventListener('click', function () { openBulkModal(); });
+  document.getElementById('eBulk').addEventListener('click', function () { openBulkModal('pick'); });
+  document.getElementById('eAdd').addEventListener('click', function () { openExamModal(null); });
+
+  load();
+});
+</script>
+</body>
+</html>

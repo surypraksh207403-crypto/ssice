@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Certificate | SSICE</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/print.css?v=205">
+<style>
+  .print-toolbar{align-items:center;flex-wrap:wrap;max-width:210mm;width:100%;justify-content:space-between}
+  .print-toolbar .print-tip{font-size:.85rem;color:rgba(255,255,255,.85)}
+  .print-toolbar .btn-back{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.32)}
+</style>
+</head>
+<body class="print-screen">
+
+  <div class="print-toolbar no-print" role="toolbar" aria-label="Document actions">
+    <button class="btn btn-back" id="backBtn" type="button"><i class="fa-solid fa-arrow-left"></i> Back</button>
+    <button class="btn btn-primary" id="printBtn" type="button"><i class="fa-solid fa-print"></i> Print / Save as PDF</button>
+    <span class="print-tip"><i class="fa-solid fa-circle-info"></i> Tip: choose "Save as PDF" in the print dialog</span>
+  </div>
+
+  <div class="print-page">
+    <div id="docSlot" style="width:100%;display:flex;justify-content:center"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="../assets/js/firebase-config.js?v=205"></script>
+  <script src="../assets/js/firebase-init.js?v=205"></script>
+  <script src="../assets/js/demo-data.js?v=205"></script>
+  <script src="../assets/js/ssice.js?v=205"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var DEFAULTS = {
+      name: 'S.S. Institute of Computer Education', shortName: 'SSICE',
+      tagline: 'Grow Your Career With Technology.',
+      address: 'Near Vivan International School, Mandawali Chauraha, District Kasganj, Uttar Pradesh – 207403',
+      phone: '+91 7983376963', email: 'office.ssice@gmail.com',
+      website: 'ssice.in', sessionYear: '2025-26'
+    };
+
+    function fmtSettings(s) { return Object.assign({}, DEFAULTS, s || {}); }
+
+    function noticeCard(icon, title, msg, showLogin) {
+      var action = showLogin
+        ? '<a class="btn btn-primary" href="../login.html" style="margin-top:6px"><i class="fa-solid fa-right-to-bracket"></i> Go to Login</a>'
+        : '<a class="btn btn-outline" href="../index.html" style="margin-top:6px"><i class="fa-solid fa-house"></i> Back to Website</a>';
+      return '<div class="auth-wrap" style="min-height:auto;width:100%">' +
+        '<div class="auth-card" style="max-width:460px;text-align:center">' +
+        '<i class="fa-solid ' + icon + '" style="font-size:2.4rem;color:#6C3BFF"></i>' +
+        '<h1 style="font-size:1.3rem;margin-top:10px">' + SS.esc(title) + '</h1>' +
+        '<p class="auth-sub">' + SS.esc(msg) + '</p>' + action + '</div></div>';
+    }
+
+    function denyCard() {
+      var pb = document.getElementById('printBtn');
+      if (pb) pb.style.display = 'none';
+      return noticeCard('fa-lock', 'Access Denied',
+        'Access denied — please login with the correct account.', true);
+    }
+
+    async function guardUser(studentId) {
+      var user = await SS.authOnce();
+      if (!user) return null;
+      if (user.role === 'admin') return user;
+      if (user.role === 'student') return String(user.refId) === String(studentId) ? user : null;
+      if (user.role === 'parent') {
+        try {
+          var parent = await SSDB.get('parents/' + user.refId);
+          if (parent && parent.studentIds && parent.studentIds[studentId]) return user;
+        } catch (e) { /* fall through */ }
+        return null;
+      }
+      return null;
+    }
+
+    SS.pageReady(async function () {
+      var slot = document.getElementById('docSlot');
+
+      document.getElementById('backBtn').addEventListener('click', function () {
+        if (window.history.length > 1) window.history.back();
+        else location.replace('../index.html');
+      });
+      document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+
+      slot.innerHTML = '<div class="spinner-wrap" style="color:#EDE9FF;min-height:180px"><div class="spinner"></div><span>Loading document…</span></div>';
+
+      try {
+        var cid = SS.qs('cid');
+        var settings = await SSDB.get('settings');
+        var S = fmtSettings(settings);
+
+        var cert = cid ? await SSDB.get('certificates/' + cid) : null;
+        if (!cert) {
+          slot.innerHTML = noticeCard('fa-file-circle-xmark', 'Document Not Found',
+            'The requested certificate could not be found. Please check the link or contact the institute office.', false);
+          return;
+        }
+
+        var user = await guardUser(cert.studentId);
+        if (!user) { slot.innerHTML = denyCard(); return; }
+
+        var course = cert.courseId ? await SSDB.get('courses/' + cert.courseId) : null;
+        var grade = cert.grade || '—';
+
+        /* ---- chips ---- */
+        var chips = '';
+        if (course && course.durationMonths) {
+          chips += '<span class="cert-chip">Course Duration: ' + SS.esc(course.durationMonths) + ' Months</span>';
+        }
+        chips += '<span class="cert-chip">Grade: ' + SS.esc(grade) + '</span>';
+        chips += '<span class="cert-chip">Completion Date: ' + SS.esc(SS.dateFmt(cert.completionDate)) + '</span>';
+
+        /* ---- document ---- */
+        slot.innerHTML =
+          '<div class="print-doc">' +
+            '<div class="cert-doc">' +
+              '<img src="../assets/img/logo.svg" alt="SSICE Logo" style="width:76px;height:76px" onerror="this.style.display=\'none\'">' +
+              '<div style="font-size:19px;font-weight:800;color:#32106B;font-family:\'Poppins\',sans-serif;letter-spacing:.04em;margin-top:10px">' + SS.esc(S.name) + '</div>' +
+              '<div style="font-size:10.5px;color:#666;margin-top:4px">' + SS.esc(S.address || '') + '</div>' +
+              '<div class="cert-title">CERTIFICATE OF COMPLETION</div>' +
+              '<div class="cert-award">This is to certify that</div>' +
+              '<div class="cert-name">' + SS.esc(cert.studentName || '—') + '</div>' +
+              '<div class="cert-body">has successfully completed the course <b>' + SS.esc(cert.courseName || '—') + '</b>' +
+              ' conducted by ' + SS.esc(S.name) + ', Kasganj, having fulfilled all the requirements' +
+              ' with grade <b>' + SS.esc(grade) + '</b>.</div>' +
+              '<div class="cert-grade">' + chips + '</div>' +
+              '<div class="print-sign" style="align-self:stretch;margin-top:40px">' +
+                '<div class="sig"><div class="sig-line">Director</div><div class="sig-role">Signature</div></div>' +
+                '<div class="print-seal" style="margin-bottom:8px">OFFICIAL<br>SEAL<br>SSICE</div>' +
+                '<div class="sig"><div class="sig-line">Center Head</div><div class="sig-role">Signature</div></div>' +
+              '</div>' +
+              '<div class="cert-no">Certificate No: <b>' + SS.esc(cert.certNo || '—') + '</b> · Issued: ' + SS.esc(SS.dateFmt(cert.issueDate)) + '</div>' +
+              '<div class="cert-qr-note">Verify authenticity at<br>' + SS.esc(S.website || 'ssice.in') + '/result-verification.html</div>' +
+            '</div>' +
+          '</div>';
+      } catch (err) {
+        console.error(err);
+        slot.innerHTML = noticeCard('fa-triangle-exclamation', 'Something Went Wrong',
+          err && err.message ? err.message : 'Failed to load the document. Please try again.', false);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

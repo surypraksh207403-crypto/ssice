@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.pw-wrap{position:relative}
+.pw-wrap .pw-toggle{position:absolute;right:10px;top:38px;background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px}
+.photo-prev{width:72px;height:72px;border-radius:16px;object-fit:cover;border:2px solid var(--border);display:none}
+</style>
+</head>
+<body data-page="profile">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Profile</h1>
+          <p>Your registered details — only phone, address &amp; photo can be edited</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-primary btn-sm" id="editBtn"><i class="fa-solid fa-pen-to-square"></i> Edit Limited Fields</button>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card">
+          <h3 class="mb-2" style="font-size:1.05rem">Student Record</h3>
+          <div id="profileWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+
+        <div class="data-card">
+          <h3 class="mb-2" style="font-size:1.05rem"><i class="fa-solid fa-key" style="color:var(--primary)"></i> Change Password</h3>
+          <form id="pwForm" novalidate>
+            <div class="form-group mb-2">
+              <label for="newPw">New Password <span class="required">*</span></label>
+              <div class="pw-wrap">
+                <input class="input" type="password" id="newPw" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" required>
+                <button type="button" class="pw-toggle" data-for="newPw" aria-label="Show new password"><i class="fa-solid fa-eye"></i></button>
+              </div>
+              <p class="form-hint">Minimum 6 characters.</p>
+            </div>
+            <div class="form-group mb-2">
+              <label for="confPw">Confirm New Password <span class="required">*</span></label>
+              <input class="input" type="password" id="confPw" autocomplete="new-password" minlength="6" placeholder="Re-type new password" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-shield-halved"></i> Update Password</button>
+          </form>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  const fullName = ((me.firstName || '') + ' ' + (me.lastName || '')).trim();
+  const pwToggleBtns = document.querySelectorAll('.pw-toggle');
+  pwToggleBtns.forEach(b => b.addEventListener('click', () => {
+    const inp = document.getElementById(b.getAttribute('data-for'));
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    b.innerHTML = show ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+    b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  }));
+
+  /* ---- course / batch lookups ---- */
+  let courses = [], batches = [];
+  try { [courses, batches] = await Promise.all([SSDB.list('courses'), SSDB.list('batches')]); } catch (e) { /* names may show — */ }
+  const course = courses.find(c => c.id === me.courseId);
+  const batch = batches.find(b => b.id === me.batchId);
+
+  function dl(k, v) { return '<div class="dl-item"><span class="dl-k">' + k + '</span><span class="dl-v">' + SS.esc(v || '—') + '</span></div>'; }
+
+  function renderProfile() {
+    const photoHtml = me.photo
+      ? '<div class="profile-photo"><img src="' + SS.esc(me.photo) + '" alt="' + SS.esc(fullName) + '" onerror="this.style.display=\'none\'"></div>'
+      : '<div class="profile-photo">' + SS.esc(fullName.split(/\s+/).map(p => p[0] || '').join('').slice(0, 2).toUpperCase()) + '</div>';
+    document.getElementById('profileWrap').innerHTML =
+      '<div class="flex gap-2 wrap" style="align-items:center;margin-bottom:18px">' + photoHtml +
+      '<div><div style="font-family:var(--font-head);font-weight:800;font-size:1.25rem">' + SS.esc(fullName) + '</div>' +
+      '<div class="flex gap-2 wrap" style="margin-top:8px">' +
+      '<span class="badge badge-primary"><i class="fa-solid fa-id-badge"></i> ' + SS.esc(me.admissionNo || 'NO ADMISSION NO') + '</span>' +
+      SS.statusBadge(me.status) + '</div></div></div>' +
+      '<div class="detail-list">' +
+      dl('Admission No', me.admissionNo) + dl('Roll No', me.rollNo) +
+      dl('Registration No', me.registrationNo) + dl('Full Name', fullName) +
+      dl("Father's Name", me.fatherName) + dl("Mother's Name", me.motherName) +
+      dl('Date of Birth', me.dob ? SS.dateFmt(me.dob) : '') + dl('Gender', me.gender) +
+      dl('Email', me.email) + dl('Phone', me.phone) +
+      dl('Address', me.address) + dl('City', me.city) +
+      dl('State', me.state) + dl('PIN Code', me.pin) +
+      dl('Course', course ? (course.name || '') : '') + dl('Batch', batch ? batch.name : '') +
+      dl('Admission Date', me.admissionDate ? SS.dateFmt(me.admissionDate) : '') + dl('Session', me.session) +
+      '</div>';
+  }
+  renderProfile();
+
+  /* ---- photo downscale helper ---- */
+  function downscaleImage(file, maxSize, cb) {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const img = new Image();
+      img.onload = function () {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { cb(''); };
+      img.src = e.target.result;
+    };
+    reader.onerror = function () { cb(''); };
+    reader.readAsDataURL(file);
+  }
+
+  /* ---- edit limited fields ---- */
+  let pendingPhoto = null;
+  document.getElementById('editBtn').addEventListener('click', () => {
+    pendingPhoto = null;
+    const m = SS.modal({
+      title: 'Edit Profile', size: 'lg',
+      body:
+        '<div class="form-grid">' +
+        '<div class="form-group"><label for="epPhone">Phone</label><input class="input" id="epPhone" maxlength="15" value="' + SS.esc(me.phone || '') + '" placeholder="e.g. 9876543210"></div>' +
+        '<div class="form-group"><label for="epPhoto">Profile Photo</label><input class="input" type="file" id="epPhoto" accept="image/*">' +
+        '<p class="form-hint">JPG / PNG — auto-resized before saving.</p>' +
+        '<img class="photo-prev" id="epPrev" alt="Photo preview"></div>' +
+        '<div class="form-group full"><label for="epAddress">Address</label><textarea class="textarea" id="epAddress" style="min-height:84px" placeholder="House, street, city…">' + SS.esc(me.address || '') + '</textarea></div>' +
+        '</div>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        {
+          label: 'Save Changes', cls: 'btn-primary', icon: 'fa-save',
+          onClick: async function (close) {
+            const phone = document.getElementById('epPhone').value.trim();
+            const address = document.getElementById('epAddress').value.trim();
+            const upd = { phone: phone, address: address };
+            if (pendingPhoto) upd.photo = pendingPhoto;
+            try {
+              await SSDB.update('students/' + user.refId, upd);
+              me.phone = phone; me.address = address;
+              if (pendingPhoto) me.photo = pendingPhoto;
+              close();
+              renderProfile();
+              SS.toast('Profile updated successfully', 'success');
+              SS.audit(user, 'update own profile', me.admissionNo || fullName);
+            } catch (err) {
+              SS.toast('Could not update profile: ' + (err.message || 'please try again'), 'error');
+            }
+          }
+        }
+      ]
+    });
+    m.modal.querySelector('#epPhoto').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { SS.toast('Please choose an image file', 'warn'); return; }
+      if (f.size > 8 * 1024 * 1024) { SS.toast('Image too large (max 8 MB)', 'warn'); return; }
+      downscaleImage(f, 320, (dataUrl) => {
+        if (!dataUrl) { SS.toast('Could not process that image', 'error'); return; }
+        pendingPhoto = dataUrl;
+        const prev = document.getElementById('epPrev');
+        prev.src = dataUrl; prev.style.display = 'block';
+        SS.toast('Photo ready — click Save Changes to apply', 'info');
+      });
+    });
+  });
+
+  /* ---- change password ---- */
+  document.getElementById('pwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const p1 = document.getElementById('newPw').value;
+    const p2 = document.getElementById('confPw').value;
+    if (p1.length < 6) { SS.toast('Password must be at least 6 characters', 'warn'); return; }
+    if (p1 !== p2) { SS.toast('Passwords do not match', 'warn'); return; }
+    const btn = this.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;margin:0"></span> Updating…';
+    SSDB.auth.updatePassword(p1).then(() => {
+      SS.toast('Password updated successfully', 'success');
+      document.getElementById('newPw').value = '';
+      document.getElementById('confPw').value = '';
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Update Password';
+    }).catch(() => {
+      SS.toast('Please re-login then try again', 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Update Password';
+    });
+  });
+});
+</script>
+</body>
+</html>

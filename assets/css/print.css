@@ -1,0 +1,80 @@
+/* ============================================================
+   SSICE — Print views (marksheet, certificate, receipt, ID card)
+   ============================================================ */
+@media screen{
+  body.print-screen{background:#3A2C5C;padding:26px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .print-toolbar{display:flex;gap:12px}
+}
+.print-page{display:flex;flex-direction:column;align-items:center}
+.print-doc{background:#fff;color:#111;width:210mm;min-height:96mm;padding:14mm 14mm 10mm;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;line-height:1.5}
+.print-doc h1,.print-doc h2,.print-doc h3{font-family:'Poppins',system-ui,sans-serif}
+
+.print-head{display:flex;align-items:center;gap:16px;border-bottom:3px solid #6C3BFF;padding-bottom:12px;margin-bottom:6px}
+.print-logo{width:64px;height:64px;border-radius:14px}
+.print-head .ph-name{font-size:20px;font-weight:800;color:#32106B;line-height:1.2}
+.print-head .ph-sub{font-size:10.5px;color:#555}
+.print-head .ph-tag{font-size:10px;color:#6C3BFF;font-weight:700;letter-spacing:.06em}
+.print-title{text-align:center;font-size:16px;font-weight:800;letter-spacing:.12em;color:#32106B;background:linear-gradient(90deg,rgba(108,59,255,.12),rgba(168,85,247,.18),rgba(108,59,255,.12));padding:8px;margin:12px -6px 14px;border-radius:8px;text-transform:uppercase}
+
+.print-meta{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:11.5px;margin-bottom:10px}
+.print-meta b{color:#32106B}
+.print-meta .pm-box{border:1px solid #D9D2F2;border-radius:8px;padding:7px 12px;background:#F8F7FF}
+
+.print-table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 12px}
+.print-table th{background:#6C3BFF;color:#fff;padding:8px 10px;text-align:left;font-size:11px;letter-spacing:.04em}
+.print-table th:nth-child(3),.print-table td:nth-child(3),
+.print-table th:nth-child(4),.print-table td:nth-child(4),
+.print-table th:nth-child(5),.print-table td:nth-child(5){text-align:center}
+.print-table td{border-bottom:1px solid #E7E1FA;padding:7px 10px}
+.print-table tr:nth-child(even) td{background:#FAF8FF}
+.print-table tfoot td{font-weight:800;background:#F4F1FF;border-top:2px solid #6C3BFF}
+
+.print-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.print-stat{border:1px solid #D9D2F2;border-radius:10px;padding:10px 14px;background:#F8F7FF}
+.print-stat .ps-k{font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.08em}
+.print-stat .ps-v{font-size:16px;font-weight:800;color:#32106B;font-family:'Poppins',sans-serif}
+
+.print-sign{display:flex;justify-content:space-between;margin-top:26px;padding-top:8px}
+.print-sign .sig{text-align:center;min-width:170px}
+.print-sign .sig .sig-line{border-top:1.5px solid #333;margin-top:44px;padding-top:6px;font-weight:700;font-size:11.5px}
+.print-sign .sig .sig-role{font-size:10px;color:#666}
+.print-seal{width:84px;height:84px;border-radius:50%;border:2.5px dashed #6C3BFF;color:#6C3BFF;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:800;text-align:center;letter-spacing:.08em;opacity:.85}
+
+.print-foot{position:absolute;bottom:5mm;left:14mm;right:14mm;border-top:1px solid #D9D2F2;padding-top:4mm;font-size:9.5px;color:#777;display:flex;justify-content:space-between;gap:8px}
+.print-watermark{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:74px;font-weight:800;color:rgba(108,59,255,.07);letter-spacing:.1em;white-space:nowrap;pointer-events:none}
+
+/* certificate */
+.cert-doc{border:3px solid #6C3BFF;outline:1px solid #A855F7;outline-offset:-8px;min-height:200mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
+.cert-doc .cert-title{font-size:30px;font-weight:800;letter-spacing:.16em;color:#32106B;margin:10px 0 4px}
+.cert-doc .cert-award{font-size:13px;color:#666;margin-top:26px}
+.cert-doc .cert-name{font-size:34px;font-weight:800;color:#6C3BFF;border-bottom:2.5px solid #A855F7;padding:0 26px 6px;margin:12px 0 8px;font-family:'Poppins',sans-serif}
+.cert-doc .cert-body{max-width:150mm;font-size:13px;color:#333;margin-top:8px}
+.cert-doc .cert-grade{margin-top:22px;display:flex;gap:14px}
+.cert-doc .cert-chip{border:1.5px solid #A855F7;border-radius:99px;padding:7px 20px;font-size:11px;font-weight:700;color:#32106B;background:#F8F7FF}
+.cert-doc .cert-no{position:absolute;bottom:12mm;left:14mm;font-size:10.5px;color:#666;text-align:left}
+.cert-doc .cert-qr-note{position:absolute;bottom:12mm;right:14mm;font-size:10px;color:#666;text-align:right}
+
+/* ID card */
+.idcard-doc{width:96mm;min-height:60mm;border-radius:14px;overflow:hidden;background:#fff;border:1px solid #D9D2F2;font-size:11px;position:relative;display:flex;flex-direction:column}
+.idcard-top{background:var(--grad);color:#fff;padding:9px 12px;display:flex;gap:10px;align-items:center}
+.idcard-top img{width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.25)}
+.idcard-top .it-name{font-size:11.5px;font-weight:800;line-height:1.15}
+.idcard-top .it-sub{font-size:7.5px;opacity:.85}
+.idcard-body{display:flex;gap:12px;padding:12px;flex:1}
+.idcard-photo{width:30mm;height:36mm;border-radius:10px;border:2px solid #6C3BFF;background:#F4F1FF;display:flex;align-items:center;justify-content:center;font-size:24px;color:#6C3BFF;font-weight:800;overflow:hidden}
+.idcard-photo img{width:100%;height:100%;object-fit:cover}
+.idcard-fields{flex:1;display:flex;flex-direction:column;gap:4.5px;justify-content:center}
+.idcard-fields .f{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #E7E1FA;padding-bottom:3px}
+.idcard-fields .f b{color:#32106B}
+.idcard-foot{background:#F4F1FF;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font-size:8.5px;color:#555}
+.idcard-band{position:absolute;top:0;right:0;width:6px;height:100%;background:#A855F7}
+
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff!important}
+  body.print-screen{padding:0;background:#fff}
+  .print-toolbar,.no-print{display:none!important}
+  .print-doc{box-shadow:none;width:auto;min-height:auto;margin:0;padding:12mm}
+  .print-page{gap:0}
+  .print-doc+.print-doc{page-break-before:always}
+}

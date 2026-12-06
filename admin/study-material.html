@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Material | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="study-material">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Study Material</h1>
+          <p>Upload PDFs, notes, assignments, question papers &amp; more for students</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="flex gap-2 wrap" id="typeChips" role="group" aria-label="Filter by type">
+          <button class="chip active" data-type="">All Types</button>
+          <button class="chip" data-type="pdf"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+          <button class="chip" data-type="notes"><i class="fa-solid fa-book"></i> Notes</button>
+          <button class="chip" data-type="assignment"><i class="fa-solid fa-file-pen"></i> Assignment</button>
+          <button class="chip" data-type="image"><i class="fa-solid fa-file-image"></i> Image</button>
+          <button class="chip" data-type="video"><i class="fa-solid fa-file-video"></i> Video</button>
+          <button class="chip" data-type="question-paper"><i class="fa-solid fa-file-circle-question"></i> Question Paper</button>
+          <button class="chip" data-type="syllabus"><i class="fa-solid fa-scroll"></i> Syllabus</button>
+        </div>
+        <div class="form-group" style="margin:0;min-width:210px">
+          <select class="select" id="courseFilter" aria-label="Filter by course">
+            <option value="">All Courses</option>
+          </select>
+        </div>
+        <span style="flex:1"></span>
+        <button class="btn btn-primary" id="addBtn"><i class="fa-solid fa-plus"></i> Add Material</button>
+      </div>
+
+      <div class="data-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Material</th><th>Course</th><th>Type</th><th>Size</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="matBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var materials = [], courses = [];
+  var typeFilter = '', courseFilter = '';
+  var MAX_BYTES = 400 * 1024;
+
+  var TYPES = {
+    'pdf':            { icon: 'fa-file-pdf',             label: 'PDF',            color: '#DC2626' },
+    'notes':          { icon: 'fa-book',                 label: 'Notes',          color: '#6C3BFF' },
+    'assignment':     { icon: 'fa-file-pen',             label: 'Assignment',     color: '#D97706' },
+    'image':          { icon: 'fa-file-image',           label: 'Image',          color: '#0E9F9F' },
+    'video':          { icon: 'fa-file-video',           label: 'Video',          color: '#A855F7' },
+    'question-paper': { icon: 'fa-file-circle-question', label: 'Question Paper', color: '#32106B' },
+    'syllabus':       { icon: 'fa-scroll',               label: 'Syllabus',       color: '#16A34A' }
+  };
+
+  var body = document.getElementById('matBody');
+  var courseSel = document.getElementById('courseFilter');
+
+  async function load() {
+    body.innerHTML = '<tr><td colspan="6">' + SS.skeletonRows(6, 6) + '</td></tr>';
+    try {
+      var res = await Promise.all([SSDB.list('studyMaterials'), SSDB.list('courses')]);
+      materials = res[0]; courses = res[1];
+      fillCourseSelect();
+      render();
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-triangle-exclamation', 'Failed to load: ' + e.message) + '</td></tr>';
+    }
+  }
+
+  function fillCourseSelect() {
+    var cur = courseSel.value;
+    var opts = '<option value="">All Courses</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      opts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    courseSel.innerHTML = opts;
+    courseSel.value = cur;
+    if (courseSel.value !== cur) courseSel.value = '';
+  }
+
+  function courseName(id) {
+    if (id === 'all') return 'All Courses';
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code ? c.code + ' — ' + c.name : c.name) : '—';
+  }
+
+  function filtered() {
+    return materials.filter(function (m) {
+      if (typeFilter && m.type !== typeFilter) return false;
+      if (courseFilter && m.courseId !== courseFilter && m.courseId !== 'all') return false;
+      return true;
+    }).sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+  }
+
+  function render() {
+    var rows = filtered();
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-folder-open', 'No study material found') + '</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (m) {
+      var t = TYPES[m.type] || { icon: 'fa-file', label: m.type || 'File', color: '#6B6580' };
+      var sizeTxt = m.fileData ? Math.round(SS.num(m.size) / 1024) + ' KB' : '—';
+      var openBtn = m.fileData
+        ? '<button class="btn btn-ghost btn-sm" data-act="open" data-id="' + SS.esc(m.id) + '" aria-label="Open ' + SS.esc(m.title) + '"><i class="fa-solid fa-download"></i> Open</button>'
+        : (m.url
+          ? '<a class="btn btn-ghost btn-sm" href="' + SS.esc(m.url) + '" target="_blank" rel="noopener" aria-label="Open ' + SS.esc(m.title) + '"><i class="fa-solid fa-up-right-from-square"></i> Open</a>'
+          : '<span class="text-muted">—</span>');
+      return '<tr>' +
+        '<td><div class="flex gap-2" style="align-items:center">' +
+          '<span class="stat-icon soft" style="width:40px;height:40px;min-width:40px;border-radius:12px;font-size:.95rem;color:' + t.color + ';background:' + t.color + '1A;box-shadow:none"><i class="fa-solid ' + t.icon + '"></i></span>' +
+          '<div style="min-width:0"><b>' + SS.esc(m.title) + '</b>' +
+          (m.description ? '<div class="text-muted" style="font-size:.76rem;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + SS.esc(m.description) + '</div>' : '') +
+        '</div></div></td>' +
+        '<td>' + SS.esc(courseName(m.courseId)) + '</td>' +
+        '<td><span class="badge" style="background:' + t.color + '1A;color:' + t.color + '">' + SS.esc(t.label) + '</span></td>' +
+        '<td class="text-muted">' + sizeTxt + '</td>' +
+        '<td class="text-muted">' + SS.dateFmt(m.createdAt) + '</td>' +
+        '<td><div class="table-actions">' + openBtn +
+          '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + SS.esc(m.id) + '" aria-label="Edit material"><i class="fa-solid fa-pen"></i></button>' +
+          '<button class="btn btn-danger btn-sm" data-act="del" data-id="' + SS.esc(m.id) + '" aria-label="Delete material"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('');
+  }
+
+  /* ---------- actions ---------- */
+  function openMaterial(m) {
+    if (m.fileData) {
+      var a = document.createElement('a');
+      a.href = m.fileData;
+      a.download = m.fileName || (m.title || 'material');
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } else if (m.url) {
+      window.open(m.url, '_blank', 'noopener');
+    } else {
+      SS.toast('No file or link attached to this material', 'warn');
+    }
+  }
+
+  async function delMaterial(m) {
+    var ok = await SS.confirm('Delete "' + m.title + '"? Students will no longer see this material.', 'Delete Material');
+    if (!ok) return;
+    try {
+      await SSDB.remove('studyMaterials/' + m.id);
+      SS.toast('Material deleted', 'success');
+      SS.audit(user, 'delete study material', m.title || m.id);
+      load();
+    } catch (e) { SS.toast(e.message || 'Delete failed', 'error'); }
+  }
+
+  body.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var m = materials.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+    if (!m) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'open') openMaterial(m);
+    else if (act === 'edit') openModal(m);
+    else if (act === 'del') delMaterial(m);
+  });
+
+  /* ---------- add / edit modal ---------- */
+  function openModal(m) {
+    var existing = m || null;
+    var editing = !!existing;
+    var srcMode = editing ? (existing.fileData ? 'file' : 'url') : 'file';
+    var pendingFile = null; // {data,name,size} from a fresh file selection
+
+    var courseOpts = '<option value="all">All Courses (everyone)</option>';
+    courses.forEach(function (c) {
+      if (c.active === false) return;
+      courseOpts += '<option value="' + SS.esc(c.id) + '">' + SS.esc((c.code ? c.code + ' — ' : '') + c.name) + '</option>';
+    });
+    var typeOpts = Object.keys(TYPES).map(function (k) {
+      return '<option value="' + k + '">' + TYPES[k].label + '</option>';
+    }).join('');
+
+    var mobj = SS.modal({
+      title: editing ? 'Edit Material' : 'Add Study Material',
+      size: 'lg',
+      body:
+        '<form id="matForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group full"><label>Title <span class="required">*</span></label>' +
+            '<input class="input" id="mTitle" placeholder="e.g. ADCA Module 1 — Computer Fundamentals Notes"></div>' +
+          '<div class="form-group full"><label>Description</label>' +
+            '<textarea class="textarea" id="mDesc" rows="2" placeholder="Short description (optional)"></textarea></div>' +
+          '<div class="form-group"><label>Type <span class="required">*</span></label><select class="select" id="mType">' + typeOpts + '</select></div>' +
+          '<div class="form-group"><label>Course</label><select class="select" id="mCourse">' + courseOpts + '</select></div>' +
+          '<div class="form-group full"><label>Source</label><div class="flex gap-2 wrap">' +
+            '<button type="button" class="chip" id="srcFile"><i class="fa-solid fa-upload"></i> Upload File</button>' +
+            '<button type="button" class="chip" id="srcUrl"><i class="fa-solid fa-link"></i> External Link</button>' +
+          '</div></div>' +
+          '<div class="form-group full" id="fileGroup">' +
+            '<label>File <span class="required" id="fileReq">*</span></label>' +
+            '<input type="file" class="input" id="mFile" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt">' +
+            '<div class="form-hint mt-1" id="fileHint"></div>' +
+          '</div>' +
+          '<div class="form-group full" id="urlGroup" style="display:none">' +
+            '<label>URL <span class="required" id="urlReq">*</span></label>' +
+            '<input class="input" id="mUrl" placeholder="https://drive.google.com/…">' +
+            '<div class="form-hint mt-1">External link — opens in a new tab. No size limit.</div>' +
+          '</div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: editing ? 'Save Changes' : 'Add Material', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal;
+    var close = mobj.close;
+
+    var elTitle = root.querySelector('#mTitle'), elDesc = root.querySelector('#mDesc'),
+        elType = root.querySelector('#mType'), elCourse = root.querySelector('#mCourse'),
+        elFile = root.querySelector('#mFile'), elUrl = root.querySelector('#mUrl'),
+        elHint = root.querySelector('#fileHint');
+
+    function updateHint() {
+      if (pendingFile) {
+        elHint.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> <b>' + SS.esc(pendingFile.name) + '</b> (' +
+          Math.round(pendingFile.size / 1024) + ' KB) — ready to save';
+      } else if (editing && existing.fileData && srcMode === 'file') {
+        elHint.innerHTML = 'Current file: <b>' + SS.esc(existing.fileName || 'file') + '</b> (' +
+          Math.round(SS.num(existing.size) / 1024) + ' KB) — choose a new file to replace';
+      } else {
+        elHint.textContent = 'Max 400 KB — stored directly in the database. Allowed: PDF, PNG, JPG, DOC, DOCX, TXT.';
+      }
+    }
+    function setMode(mode) {
+      srcMode = mode;
+      root.querySelector('#srcFile').classList.toggle('active', mode === 'file');
+      root.querySelector('#srcUrl').classList.toggle('active', mode === 'url');
+      root.querySelector('#fileGroup').style.display = mode === 'file' ? '' : 'none';
+      root.querySelector('#urlGroup').style.display = mode === 'url' ? '' : 'none';
+      updateHint();
+    }
+
+    if (editing) {
+      elTitle.value = existing.title || '';
+      elDesc.value = existing.description || '';
+      elType.value = existing.type || 'pdf';
+      elCourse.value = existing.courseId || 'all';
+      elUrl.value = existing.url || '';
+    } else {
+      elType.value = 'pdf';
+      elCourse.value = 'all';
+    }
+    setMode(srcMode);
+    updateHint();
+
+    root.querySelector('#srcFile').addEventListener('click', function () { setMode('file'); });
+    root.querySelector('#srcUrl').addEventListener('click', function () { setMode('url'); });
+
+    elFile.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (!f) { pendingFile = null; updateHint(); return; }
+      if (f.size > MAX_BYTES) {
+        SS.toast('File too large for database storage — use an external link instead', 'error');
+        this.value = '';
+        pendingFile = null;
+        updateHint();
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        pendingFile = { data: ev.target.result, name: f.name, size: f.size };
+        updateHint();
+      };
+      reader.onerror = function () { SS.toast('Could not read the file', 'error'); };
+      reader.readAsDataURL(f);
+    });
+
+    function save(closeFn) {
+      var title = elTitle.value.trim();
+      if (!title) { SS.toast('Title is required', 'error'); elTitle.focus(); return; }
+      var rec = {
+        title: title,
+        description: elDesc.value.trim(),
+        type: elType.value || 'pdf',
+        courseId: elCourse.value || 'all',
+        url: '',
+        fileData: '',
+        fileName: '',
+        size: 0,
+        uploadedBy: user.name || user.email || 'admin',
+        createdAt: editing && existing.createdAt ? existing.createdAt : new Date().toISOString()
+      };
+      if (srcMode === 'url') {
+        var u = elUrl.value.trim();
+        if (!/^https?:\/\/.+/i.test(u)) { SS.toast('Enter a valid URL starting with https://', 'error'); elUrl.focus(); return; }
+        rec.url = u;
+      } else {
+        var data = pendingFile ? pendingFile.data : (editing ? (existing.fileData || '') : '');
+        if (!data) { SS.toast('Choose a file to upload, or switch to External Link', 'error'); return; }
+        rec.fileData = data;
+        rec.fileName = pendingFile ? pendingFile.name : (editing ? (existing.fileName || '') : '');
+        rec.size = pendingFile ? pendingFile.size : (editing ? SS.num(existing.size) : 0);
+      }
+      var after = function () {
+        SS.toast(editing ? 'Material updated' : 'Material added', 'success');
+        SS.audit(user, editing ? 'update study material' : 'create study material', title);
+        closeFn();
+        load();
+      };
+      var fail = function (e) { SS.toast(e.message || 'Could not save material', 'error'); };
+      if (editing) SSDB.update('studyMaterials/' + existing.id, rec).then(after).catch(fail);
+      else SSDB.push('studyMaterials', rec).then(after).catch(fail);
+    }
+
+    root.querySelector('#matForm').addEventListener('submit', function (e) { e.preventDefault(); save(close); });
+  }
+
+  /* ---------- toolbar wiring ---------- */
+  document.getElementById('typeChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+    chip.classList.add('active');
+    typeFilter = chip.getAttribute('data-type') || '';
+    render();
+  });
+  courseSel.addEventListener('change', function () { courseFilter = this.value; render(); });
+  document.getElementById('addBtn').addEventListener('click', function () { openModal(null); });
+
+  load();
+});
+</script>
+</body>
+</html>

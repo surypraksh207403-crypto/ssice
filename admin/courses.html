@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Courses | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.cc-name{font-size:1.02rem;font-weight:700;margin:4px 0 12px;line-height:1.35}
+.cc-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:.86rem;font-weight:600}
+.cc-meta span{display:inline-flex;gap:7px;align-items:center}
+.cc-meta i{color:var(--primary);width:15px;text-align:center}
+.cc-syllabus{font-size:.8rem;margin:12px 0 0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc-flag{font-size:.8rem;color:var(--text-muted);margin-top:10px}
+</style>
+</head>
+<body data-page="courses">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Course Management</h1>
+          <p>Programs offered by SSICE with fees, duration and syllabus</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-primary btn-sm" id="addBtn"><i class="fa-solid fa-plus"></i> Add Course</button>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <div class="search-bar" style="flex:1;max-width:340px;min-width:220px">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input class="input" type="search" id="searchInput" placeholder="Search course name or code…" aria-label="Search courses">
+          </div>
+          <div class="spacer"></div>
+          <span class="text-muted" style="font-size:.82rem" id="countInfo"></span>
+        </div>
+        <div class="grid-3" id="courseGrid"></div>
+      </div>
+
+      <div class="data-card mt-4">
+        <div class="flex between wrap gap-2 mb-3">
+          <h3 style="font-size:1.05rem"><i class="fa-solid fa-list-check"></i> Subject Configuration</h3>
+          <div class="flex gap-2 wrap">
+            <select class="select" id="subjectCourse" style="min-width:230px" aria-label="Select course to configure subjects">
+              <option value="">— Select course —</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="addSubjectBtn"><i class="fa-solid fa-plus"></i> Add Subject</button>
+          </div>
+        </div>
+        <p class="form-hint mb-2" style="margin-top:-6px">Subjects define exam mark headers for the selected course (max marks &amp; passing marks).</p>
+        <div class="table-wrap" style="max-height:360px">
+          <table class="data-table" style="min-width:560px">
+            <thead><tr>
+              <th>Subject</th><th>Code</th><th>Max Marks</th><th>Passing Marks</th>
+              <th style="text-align:right">Actions</th>
+            </tr></thead>
+            <tbody id="subjectsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var courses = [], students = [], subjects = [];
+  var state = { q: '' };
+  var editingId = null;
+  var editingSubjectId = null;
+
+  /* ---------- helpers ---------- */
+  function courseById(id) { return courses.find(function (c) { return c.id === id; }) || null; }
+  function studentCount(courseId) { return students.filter(function (s) { return s.courseId === courseId; }).length; }
+  function syllabusPreview(c) {
+    var lines = String(c.syllabus || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return '';
+    return lines[0] + (lines.length > 1 ? '  ·  +' + (lines.length - 1) + ' more modules' : '');
+  }
+
+  /* SS.confirm resolves false before its Yes-handler runs (onClose order) —
+     identical UI via SS.modal, correct promise semantics. */
+  function confirmDlg(message, title) {
+    return new Promise(function (resolve) {
+      var done = false;
+      SS.modal({
+        title: title || 'Please Confirm', size: 'sm',
+        body: '<div style="display:flex;gap:14px;align-items:flex-start">' +
+          '<i class="fa-solid fa-circle-exclamation" style="font-size:1.6rem;color:var(--warn);margin-top:2px"></i>' +
+          '<p style="font-weight:500">' + SS.esc(message) + '</p></div>',
+        actions: [
+          { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { done = true; resolve(false); close(); } },
+          { label: 'Yes, Continue', cls: 'btn-danger', icon: 'fa-check', onClick: function (close) { done = true; resolve(true); close(); } }
+        ],
+        onClose: function () { if (!done) resolve(false); }
+      });
+    });
+  }
+
+  /* ---------- data ---------- */
+  async function load() {
+    var res = await Promise.all([SSDB.list('courses'), SSDB.list('students'), SSDB.list('subjects')]);
+    courses = res[0].slice().sort(function (a, b) { return String(a.code || '').localeCompare(String(b.code || '')); });
+    students = res[1];
+    subjects = res[2];
+    fillSubjectCourseSelect();
+    renderCards();
+    renderSubjects();
+  }
+
+  function fillSubjectCourseSelect() {
+    var sel = document.getElementById('subjectCourse');
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">— Select course —</option>' + courses.map(function (c) {
+      return '<option value="' + c.id + '">' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + '</option>';
+    }).join('');
+    if (cur && courses.some(function (c) { return c.id === cur; })) sel.value = cur;
+  }
+
+  /* ---------- course cards ---------- */
+  function renderCards() {
+    var q = state.q;
+    var rows = courses.filter(function (c) {
+      if (!q) return true;
+      var hay = ((c.name || '') + ' ' + (c.code || '') + ' ' + (c.category || '')).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+    document.getElementById('courseGrid').innerHTML = rows.length ? rows.map(function (c) {
+      var active = c.active !== false;
+      var count = studentCount(c.id);
+      var syll = syllabusPreview(c);
+      return '<div class="card hoverable course-card">' +
+        '<div class="flex between wrap gap-2 mb-2">' +
+          '<span class="badge badge-primary">' + SS.esc(c.code || '—') + '</span>' +
+          '<span>' +
+            (c.popular ? '<span class="badge badge-warn" style="margin-right:6px"><i class="fa-solid fa-star"></i> POPULAR</span>' : '') +
+            '<span class="badge ' + (active ? 'badge-success' : 'badge-muted') + '">' + (active ? 'ACTIVE' : 'INACTIVE') + '</span>' +
+          '</span>' +
+        '</div>' +
+        '<div class="cc-name">' + SS.esc(c.name || 'Unnamed course') + '</div>' +
+        '<div class="cc-meta mb-2">' +
+          '<span><i class="fa-solid fa-tag"></i> ' + SS.esc(c.category || 'Course') + '</span>' +
+          '<span><i class="fa-regular fa-clock"></i> ' + SS.num(c.durationMonths) + ' months</span>' +
+          '<span><i class="fa-solid fa-indian-rupee-sign"></i> ' + SS.money(c.fees) + '</span>' +
+          '<span><i class="fa-solid fa-user-graduate"></i> ' + count + ' student' + (count === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        (syll ? '<p class="cc-syllabus text-muted"><i class="fa-solid fa-book" style="margin-right:6px"></i>' + SS.esc(syll) + '</p>' : '') +
+        '<div class="cc-flag"><i class="fa-solid fa-list"></i> ' + (c.subjects ? SS.esc(String(c.subjects).split(',').filter(Boolean).length) + ' subjects configured' : 'No subject list yet') + '</div>' +
+        '<div class="table-actions mt-3">' +
+          '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + c.id + '" aria-label="Edit course"><i class="fa-solid fa-pen"></i> Edit</button>' +
+          '<button class="btn btn-outline btn-sm" data-act="toggle" data-id="' + c.id + '" aria-label="Toggle course active"><i class="fa-solid fa-power-off"></i> ' + (active ? 'Deactivate' : 'Activate') + '</button>' +
+          '<button class="btn btn-danger btn-sm" data-act="del" data-id="' + c.id + '" aria-label="Delete course"><i class="fa-solid fa-trash"></i> Delete</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') : SS.empty('fa-book-open', q ? 'No courses match "' + q + '"' : 'No courses yet — add your first course');
+    document.getElementById('countInfo').textContent = rows.length + ' of ' + courses.length + ' courses';
+  }
+
+  /* ---------- course modal ---------- */
+  function openCourseForm(id) {
+    editingId = id || null;
+    var existing = id ? courseById(id) : null;
+    var m = SS.modal({
+      title: existing ? 'Edit Course — ' + (existing.code || '') : 'Add New Course',
+      size: 'lg',
+      body: '<form id="courseForm" class="form-grid" novalidate>' +
+        '<div class="form-group"><label>Course Code <span class="required">*</span></label><input class="input" name="code" placeholder="ADCA" style="text-transform:uppercase" value="' + SS.esc(existing ? existing.code : '') + '"></div>' +
+        '<div class="form-group"><label>Category</label><select class="select" name="category">' +
+          ['Diploma', 'Certificate', 'Short-term'].map(function (cat) {
+            return '<option' + (existing && existing.category === cat ? ' selected' : '') + '>' + cat + '</option>';
+          }).join('') +
+        '</select></div>' +
+        '<div class="form-group full"><label>Course Name <span class="required">*</span></label><input class="input" name="name" placeholder="Advanced Diploma in Computer Applications" value="' + SS.esc(existing ? existing.name : '') + '"></div>' +
+        '<div class="form-group"><label>Duration (months) <span class="required">*</span></label><input class="input" type="number" name="durationMonths" min="1" placeholder="12" value="' + (existing ? SS.esc(existing.durationMonths) : '') + '"></div>' +
+        '<div class="form-group"><label>Total Fees (\u20B9) <span class="required">*</span></label><input class="input" type="number" name="fees" min="0" placeholder="8000" value="' + (existing ? SS.esc(existing.fees) : '') + '"></div>' +
+        '<div class="form-group full"><label>Description</label><textarea class="textarea" name="description" style="min-height:80px" placeholder="What students will learn and career outcomes…">' + SS.esc(existing ? existing.description : '') + '</textarea></div>' +
+        '<div class="form-group full"><label>Syllabus <span class="form-hint">(one module per line)</span></label><textarea class="textarea" name="syllabus" placeholder="Module 1: Computer Fundamentals&#10;Module 2: MS Office&#10;Module 3: Internet &amp; Email">' + SS.esc(existing ? existing.syllabus : '') + '</textarea></div>' +
+        '<div class="form-group full"><label>Subjects <span class="form-hint">(comma separated)</span></label><input class="input" name="subjects" placeholder="Fundamentals, MS Office, Internet" value="' + SS.esc(existing ? existing.subjects : '') + '"></div>' +
+        '<div class="form-group full flex wrap" style="gap:24px">' +
+          '<label class="flex gap-2" style="cursor:pointer;font-weight:600;font-size:.9rem">' +
+            '<input type="checkbox" name="popular" style="width:18px;height:18px;accent-color:#6C3BFF"' + (existing && existing.popular ? ' checked' : '') + '> Mark as popular course</label>' +
+          '<label class="flex gap-2" style="cursor:pointer;font-weight:600;font-size:.9rem">' +
+            '<input type="checkbox" name="active" style="width:18px;height:18px;accent-color:#6C3BFF"' + (!existing || existing.active !== false ? ' checked' : '') + '> Course is active</label>' +
+        '</div>' +
+      '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: existing ? 'Update Course' : 'Save Course', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { saveCourse(close, m.modal); } }
+      ]
+    });
+    var form = m.modal.querySelector('#courseForm');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+  }
+
+  async function saveCourse(close, modal) {
+    var form = modal.querySelector('#courseForm');
+    var data = SS.serializeForm(form);
+    if (!data.code) { SS.toast('Course code is required', 'error'); return; }
+    if (!data.name) { SS.toast('Course name is required', 'error'); return; }
+    if (!SS.num(data.durationMonths)) { SS.toast('Duration (months) must be a number', 'error'); return; }
+    if (data.fees === '' || isNaN(Number(data.fees))) { SS.toast('Fees must be a number', 'error'); return; }
+    var existing = editingId ? courseById(editingId) : null;
+    var rec = {
+      code: String(data.code).trim().toUpperCase(),
+      name: data.name,
+      category: data.category || 'Diploma',
+      durationMonths: SS.num(data.durationMonths),
+      fees: SS.num(data.fees),
+      description: data.description || '',
+      syllabus: data.syllabus || '',
+      subjects: data.subjects || '',
+      popular: !!form.querySelector('[name="popular"]').checked,
+      active: !!form.querySelector('[name="active"]').checked
+    };
+    try {
+      if (existing) {
+        await SSDB.update('courses/' + editingId, rec);
+        SS.toast('Course updated — ' + rec.code, 'success');
+        SS.audit(user, 'update course', rec.code + ' ' + rec.name);
+      } else {
+        rec.createdAt = new Date().toISOString();
+        await SSDB.push('courses', rec);
+        SS.toast('Course added — ' + rec.code, 'success');
+        SS.audit(user, 'create course', rec.code + ' ' + rec.name);
+      }
+      close();
+      await load();
+    } catch (e) {
+      SS.toast('Save failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  async function toggleCourse(id) {
+    var c = courseById(id);
+    if (!c) return;
+    var now = c.active !== false;
+    try {
+      await SSDB.update('courses/' + id, { active: !now });
+      SS.toast('Course ' + (now ? 'deactivated' : 'activated') + ' — ' + (c.code || ''), 'success');
+      SS.audit(user, now ? 'deactivate course' : 'activate course', (c.code || '') + ' ' + (c.name || ''));
+      await load();
+    } catch (e) {
+      SS.toast('Action failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  async function delCourse(id) {
+    var c = courseById(id);
+    if (!c) return;
+    var count = studentCount(id);
+    if (count > 0) {
+      SS.toast('Cannot delete "' + (c.code || c.name) + '" — ' + count + ' student' + (count === 1 ? ' is' : 's are') + ' enrolled in this course. Deactivate it instead.', 'error');
+      return;
+    }
+    var ok = await confirmDlg('Delete course "' + (c.code || '') + ' — ' + (c.name || '') + '"? This cannot be undone.', 'Delete Course');
+    if (!ok) return;
+    try {
+      var linkedSubjects = subjects.filter(function (s) { return s.courseId === id; });
+      await Promise.all(linkedSubjects.map(function (s) { return SSDB.remove('subjects/' + s.id); }));
+      await SSDB.remove('courses/' + id);
+      SS.toast('Course deleted — ' + (c.code || '') + (linkedSubjects.length ? ' (+' + linkedSubjects.length + ' subjects)' : ''), 'success');
+      SS.audit(user, 'delete course', (c.code || '') + ' ' + (c.name || ''));
+      await load();
+    } catch (e) {
+      SS.toast('Delete failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- subjects ---------- */
+  function renderSubjects() {
+    var courseId = document.getElementById('subjectCourse').value;
+    var body = document.getElementById('subjectsBody');
+    if (!courseId) {
+      body.innerHTML = '<tr><td colspan="5">' + SS.empty('fa-list-check', 'Select a course above to configure its subjects') + '</td></tr>';
+      return;
+    }
+    var rows = subjects.filter(function (s) { return s.courseId === courseId; });
+    body.innerHTML = rows.length ? rows.map(function (s) {
+      return '<tr>' +
+        '<td><b>' + SS.esc(s.name || '—') + '</b></td>' +
+        '<td>' + SS.esc(s.code || '—') + '</td>' +
+        '<td>' + SS.num(s.maxMarks) + '</td>' +
+        '<td>' + SS.num(s.passingMarks) + '</td>' +
+        '<td><div class="table-actions" style="justify-content:flex-end">' +
+          '<button class="btn btn-ghost btn-icon" data-sact="edit" data-id="' + s.id + '" title="Edit subject" aria-label="Edit subject"><i class="fa-solid fa-pen"></i></button>' +
+          '<button class="btn btn-danger btn-icon" data-sact="del" data-id="' + s.id + '" title="Delete subject" aria-label="Delete subject"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('') : '<tr><td colspan="5">' + SS.empty('fa-list-check', 'No subjects yet for this course — add the first one') + '</td></tr>';
+  }
+
+  function openSubjectForm(id) {
+    var courseId = document.getElementById('subjectCourse').value;
+    if (!courseId) { SS.toast('Select a course first', 'warn'); return; }
+    var course = courseById(courseId);
+    editingSubjectId = id || null;
+    var existing = id ? subjects.find(function (s) { return s.id === id; }) : null;
+    var m = SS.modal({
+      title: existing ? 'Edit Subject' : 'Add Subject — ' + (course ? course.code : ''),
+      size: 'sm',
+      body: '<form id="subjectForm" class="form-grid" novalidate>' +
+        '<div class="form-group full"><label>Subject Name <span class="required">*</span></label><input class="input" name="name" placeholder="Computer Fundamentals" value="' + SS.esc(existing ? existing.name : '') + '"></div>' +
+        '<div class="form-group"><label>Subject Code</label><input class="input" name="code" placeholder="CF" style="text-transform:uppercase" value="' + SS.esc(existing ? existing.code : '') + '"></div>' +
+        '<div class="form-group"><label>Max Marks</label><input class="input" type="number" name="maxMarks" min="1" value="' + (existing ? SS.esc(existing.maxMarks) : '100') + '"></div>' +
+        '<div class="form-group"><label>Passing Marks</label><input class="input" type="number" name="passingMarks" min="0" value="' + (existing ? SS.esc(existing.passingMarks) : '33') + '"></div>' +
+      '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: existing ? 'Update Subject' : 'Add Subject', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { saveSubject(close, m.modal, courseId); } }
+      ]
+    });
+    var form = m.modal.querySelector('#subjectForm');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+  }
+
+  async function saveSubject(close, modal, courseId) {
+    var form = modal.querySelector('#subjectForm');
+    var data = SS.serializeForm(form);
+    if (!data.name) { SS.toast('Subject name is required', 'error'); return; }
+    var rec = {
+      courseId: courseId,
+      name: data.name,
+      code: (data.code || String(data.name).slice(0, 3)).toUpperCase(),
+      maxMarks: SS.num(data.maxMarks) || 100,
+      passingMarks: SS.num(data.passingMarks)
+    };
+    try {
+      if (editingSubjectId) {
+        await SSDB.update('subjects/' + editingSubjectId, rec);
+        SS.toast('Subject updated — ' + rec.name, 'success');
+        SS.audit(user, 'update subject', rec.name);
+      } else {
+        await SSDB.push('subjects', rec);
+        SS.toast('Subject added — ' + rec.name, 'success');
+        SS.audit(user, 'create subject', rec.name);
+      }
+      close();
+      await load();
+    } catch (e) {
+      SS.toast('Save failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  async function delSubject(id) {
+    var s = subjects.find(function (x) { return x.id === id; });
+    if (!s) return;
+    var ok = await confirmDlg('Delete subject "' + (s.name || '') + '"? Exam marks already recorded against it are unaffected.', 'Delete Subject');
+    if (!ok) return;
+    try {
+      await SSDB.remove('subjects/' + id);
+      SS.toast('Subject deleted — ' + (s.name || ''), 'success');
+      SS.audit(user, 'delete subject', s.name || '');
+      await load();
+    } catch (e) {
+      SS.toast('Delete failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  document.getElementById('searchInput').addEventListener('input', SS.debounce(function (e) {
+    state.q = e.target.value.trim().toLowerCase();
+    renderCards();
+  }, 250));
+
+  document.getElementById('addBtn').addEventListener('click', function () { openCourseForm(null); });
+
+  document.getElementById('courseGrid').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    if (act === 'edit') openCourseForm(id);
+    else if (act === 'toggle') toggleCourse(id);
+    else if (act === 'del') delCourse(id);
+  });
+
+  document.getElementById('subjectCourse').addEventListener('change', renderSubjects);
+  document.getElementById('addSubjectBtn').addEventListener('click', function () { openSubjectForm(null); });
+
+  document.getElementById('subjectsBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-sact]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-sact');
+    if (act === 'edit') openSubjectForm(id);
+    else if (act === 'del') delSubject(id);
+  });
+
+  /* ---------- boot ---------- */
+  document.getElementById('courseGrid').innerHTML = SS.spinnerWrap('Loading courses…');
+  load().catch(function (e) {
+    SS.toast('Failed to load courses: ' + (e.message || 'unknown error'), 'error');
+    document.getElementById('courseGrid').innerHTML = SS.empty('fa-triangle-exclamation', 'Could not load courses');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Attendance | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{font-size:.66rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;text-align:center;padding:4px 0;letter-spacing:.05em}
+.cal-cell{min-height:46px;border-radius:11px;border:1.5px solid var(--border);background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;color:var(--text-muted);position:relative}
+.cal-cell.blank{border:none;background:none}
+.cal-cell.present{background:rgba(22,163,74,.14);border-color:rgba(22,163,74,.5);color:var(--success)}
+.cal-cell.absent{background:rgba(220,38,38,.12);border-color:rgba(220,38,38,.5);color:var(--danger)}
+.cal-cell.late{background:rgba(217,119,6,.16);border-color:rgba(217,119,6,.5);color:var(--warn)}
+.cal-cell.leave{background:rgba(14,159,159,.14);border-color:rgba(14,159,159,.5);color:var(--info)}
+.cal-cell.today::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:var(--primary)}
+@media(max-width:520px){.cal-cell{min-height:36px;font-size:.72rem;border-radius:8px}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.74rem;color:var(--text-muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.legend i{width:11px;height:11px;border-radius:4px;display:inline-block}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+.sum-row:last-child{border-bottom:none}
+</style>
+</head>
+<body data-page="attendance">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Attendance</h1>
+          <p>Month-wise attendance with calendar view</p>
+        </div>
+        <div class="flex gap-2 wrap" style="align-items:center">
+          <button class="tb-btn" id="prevMonth" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+          <input type="month" id="monthSel" class="input" style="width:185px" aria-label="Select month">
+          <button class="tb-btn" id="nextMonth" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+      </div>
+
+      <div class="report-kpis" id="attKpis">
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value" id="kPresent">0</div><div class="stat-label">Present</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i></span><div><div class="stat-value" id="kAbsent">0</div><div class="stat-label">Absent</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-clock"></i></span><div><div class="stat-value" id="kLate">0</div><div class="stat-label">Late</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(14,159,159,.12);color:var(--info)"><i class="fa-solid fa-percent"></i></span><div><div class="stat-value" id="kPct">0%</div><div class="stat-label">Attendance %</div></div></div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card">
+          <div class="flex between wrap gap-2 mb-2">
+            <h3 style="font-size:1.05rem">Calendar — <span id="monthLabel">…</span></h3>
+            <div class="legend">
+              <span><i style="background:rgba(22,163,74,.6)"></i> Present</span>
+              <span><i style="background:rgba(220,38,38,.6)"></i> Absent</span>
+              <span><i style="background:rgba(217,119,6,.6)"></i> Late</span>
+              <span><i style="background:rgba(14,159,159,.6)"></i> Leave</span>
+            </div>
+          </div>
+          <div id="calWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div class="data-card">
+          <h3 class="mb-2" style="font-size:1.05rem">Monthly Summary</h3>
+          <div id="attSummary"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="flex between mb-2">
+          <h3 style="font-size:1.05rem">Attendance Records</h3>
+          <span class="text-muted" style="font-size:.8rem" id="recCount"></span>
+        </div>
+        <div class="table-wrap" style="max-height:420px">
+          <table class="data-table" id="attTable">
+            <thead><tr><th>Date</th><th>Day</th><th>Status</th></tr></thead>
+            <tbody><tr><td colspan="3"><div class="spinner-wrap"><div class="spinner"></div></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  let att = [];
+  try { att = await SSDB.list('attendance/' + user.refId); } catch (e) { att = []; }
+  /* att items: { id: 'YYYY-MM-DD', status: 'present'|'absent'|'late'|'leave' } */
+  const byDate = {};
+  att.forEach(a => { if (a.id) byDate[a.id] = a; });
+
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthSel = document.getElementById('monthSel');
+  monthSel.value = SS.monthKey(new Date());
+
+  function shiftMonth(mk, delta) {
+    let y = parseInt(mk.slice(0, 4), 10);
+    let m = parseInt(mk.slice(5, 7), 10) - 1 + delta;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + '-' + String(m + 1).padStart(2, '0');
+  }
+
+  function render() {
+    const mk = monthSel.value || SS.monthKey(new Date());
+    const y = parseInt(mk.slice(0, 4), 10);
+    const m = parseInt(mk.slice(5, 7), 10);
+    document.getElementById('monthLabel').textContent = SS.monthFmt(mk);
+
+    const monthRecs = att.filter(a => String(a.id || '').slice(0, 7) === mk);
+    const counts = { present: 0, absent: 0, late: 0, leave: 0 };
+    monthRecs.forEach(r => { const s = String(r.status || '').toLowerCase(); if (counts[s] !== undefined) counts[s]++; });
+    const marked = counts.present + counts.absent + counts.late + counts.leave;
+    const pct = marked ? Math.round((counts.present + counts.late) / marked * 100) : 0;
+
+    document.getElementById('kPresent').textContent = counts.present;
+    document.getElementById('kAbsent').textContent = counts.absent;
+    document.getElementById('kLate').textContent = counts.late;
+    document.getElementById('kPct').textContent = pct + '%';
+
+    /* calendar */
+    const first = new Date(y, m - 1, 1);
+    const days = new Date(y, m, 0).getDate();
+    const startDow = first.getDay();
+    let cal = '';
+    DOW.forEach(d => { cal += '<div class="cal-dow">' + d + '</div>'; });
+    for (let i = 0; i < startDow; i++) cal += '<div class="cal-cell blank"></div>';
+    for (let d = 1; d <= days; d++) {
+      const key = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const rec = byDate[key];
+      const st = rec ? String(rec.status || '').toLowerCase() : '';
+      cal += '<div class="cal-cell' + (st && counts[st] !== undefined ? ' ' + st : '') + (key === SS.today() ? ' today' : '') +
+        '" title="' + key + (st ? ': ' + st : ': not marked') + '">' + d + '</div>';
+    }
+    document.getElementById('calWrap').innerHTML = '<div class="cal-grid" role="grid" aria-label="Attendance calendar for ' + SS.monthFmt(mk) + '">' + cal + '</div>';
+
+    /* summary + progress */
+    document.getElementById('attSummary').innerHTML =
+      '<div class="sum-row"><span class="text-muted">Marked Days</span><b>' + marked + '</b></div>' +
+      '<div class="sum-row"><span class="text-muted">Present (incl. Late)</span><b class="text-success">' + (counts.present + counts.late) + '</b></div>' +
+      '<div class="sum-row"><span class="text-muted">Leave</span><b>' + counts.leave + '</b></div>' +
+      '<div class="sum-row"><span class="text-muted">Attendance</span><b>' + pct + '%</b></div>' +
+      '<div class="progress" style="height:12px;margin-top:14px" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="Attendance percentage"><div class="progress-bar' + (pct >= 75 ? ' bar-success' : pct < 40 ? ' bar-danger' : '') + '" style="width:' + pct + '%"></div></div>' +
+      '<p class="form-hint" style="margin-top:8px">' + (marked ? pct + '% attendance in ' + SS.monthFmt(mk) : 'No attendance marked for ' + SS.monthFmt(mk) + ' yet.') + '</p>';
+
+    /* records table */
+    const sorted = monthRecs.slice().sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    document.getElementById('recCount').textContent = sorted.length + ' record(s)';
+    document.querySelector('#attTable tbody').innerHTML = sorted.length ? sorted.map(r => {
+      const d = new Date(String(r.id) + 'T00:00:00');
+      return '<tr><td><b>' + SS.esc(r.id) + '</b></td><td class="text-muted">' + (isNaN(d) ? '—' : DOW[d.getDay()]) + '</td><td>' + SS.statusBadge(r.status) + '</td></tr>';
+    }).join('') : '<tr><td colspan="3">' + SS.empty('fa-calendar-xmark', 'No attendance records for this month') + '</td></tr>';
+  }
+
+  monthSel.addEventListener('change', render);
+  document.getElementById('prevMonth').addEventListener('click', () => { monthSel.value = shiftMonth(monthSel.value || SS.monthKey(new Date()), -1); render(); });
+  document.getElementById('nextMonth').addEventListener('click', () => { monthSel.value = shiftMonth(monthSel.value || SS.monthKey(new Date()), 1); render(); });
+  render();
+});
+</script>
+</body>
+</html>

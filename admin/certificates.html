@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Certificates | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="certificates">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Certificate Management</h1>
+          <p>Issue &amp; print course completion certificates</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="certKpis" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-certificate"></i></span><div><div class="stat-value" id="kTotal">0</div><div class="stat-label">Total Certificates</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-calendar-plus"></i></span><div><div class="stat-value" id="kMonth">0</div><div class="stat-label">Issued This Month</div></div></div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <div class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input class="input" id="certSearch" placeholder="Search certificate / student / course…"></div>
+          <div class="spacer"></div>
+          <span class="table-count" id="certCount"></span>
+          <button class="btn btn-primary btn-sm" id="issueBtn" type="button"><i class="fa-solid fa-award"></i> Issue Certificate</button>
+          <button class="btn btn-outline btn-sm" id="certCsv" type="button"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+        <div id="certWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var pad3 = function (n) { return String(n).padStart(3, '0'); };
+  var GRADES = ['A+', 'A', 'B+', 'B', 'C', 'D', 'F'];
+
+  var certificates = [], students = [], courses = [], results = [];
+  var stById = {}, courseLabel = {};
+  var q = '';
+
+  /* ---------- helpers ---------- */
+  function cname(id) { return courseLabel[id] || '—'; }
+  function studentName(s) { return s ? ((s.firstName || '') + ' ' + (s.lastName || '')).trim() : ''; }
+  function certCourse(c) { return c.courseName || cname(c.courseId); }
+  function bestPublishedGrade(studentId) {
+    var mine = results.filter(function (r) { return r.studentId === studentId && r.published; })
+      .sort(function (a, b) { return SS.num(b.percentage) - SS.num(a.percentage); });
+    return mine.length ? (mine[0].grade || '') : '';
+  }
+
+  /* ---------- load ---------- */
+  async function load() {
+    var res = await Promise.all([
+      SSDB.list('certificates'), SSDB.list('students'), SSDB.list('courses'), SSDB.list('results')
+    ]);
+    certificates = res[0]; students = res[1]; courses = res[2]; results = res[3];
+    stById = {}; students.forEach(function (s) { stById[s.id] = s; });
+    courseLabel = {}; courses.forEach(function (c) { courseLabel[c.id] = (c.code ? c.code + ' · ' : '') + c.name; });
+    render();
+  }
+
+  function render() {
+    renderKpis();
+    renderTable();
+  }
+
+  function renderKpis() {
+    var thisMonth = SS.monthKey();
+    var monthly = certificates.filter(function (c) { return SS.monthKey(c.issueDate || c.createdAt) === thisMonth; }).length;
+    document.getElementById('kTotal').textContent = certificates.length;
+    document.getElementById('kMonth').textContent = monthly;
+  }
+
+  /* ---------- registry table ---------- */
+  function filtered() {
+    var needle = q.toLowerCase();
+    return certificates.filter(function (c) {
+      if (!needle) return true;
+      var hay = ((c.certNo || '') + ' ' + (c.studentName || '') + ' ' + (c.fatherName || '') + ' ' + certCourse(c)).toLowerCase();
+      return hay.indexOf(needle) !== -1;
+    }).sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+  }
+
+  function renderTable() {
+    var wrap = document.getElementById('certWrap');
+    var list = filtered();
+    document.getElementById('certCount').textContent = list.length + ' of ' + certificates.length + ' certificates';
+    if (!certificates.length) {
+      wrap.innerHTML = SS.empty('fa-certificate', 'No certificates issued yet — click “Issue Certificate”');
+      return;
+    }
+    if (!list.length) {
+      wrap.innerHTML = SS.empty('fa-filter', 'No certificates match your search');
+      return;
+    }
+    wrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>Cert No</th><th>Student</th><th>Father Name</th><th>Course</th><th>Completion Date</th><th>Grade</th><th>Issue Date</th><th>Actions</th>' +
+      '</tr></thead><tbody>' + list.map(function (c) {
+        var st = stById[c.studentId];
+        return '<tr>' +
+          '<td><b>' + SS.esc(c.certNo || '—') + '</b></td>' +
+          '<td><div class="flex gap-2" style="align-items:center">' + SS.photoAvatar(st ? st.photo : '', c.studentName || '?') + '<div><b>' + SS.esc(c.studentName || '—') + '</b></div></div></td>' +
+          '<td>' + SS.esc(c.fatherName || '—') + '</td>' +
+          '<td>' + SS.esc(certCourse(c)) + '</td>' +
+          '<td>' + SS.dateFmt(c.completionDate) + '</td>' +
+          '<td>' + SS.gradeBadge(c.grade) + '</td>' +
+          '<td>' + SS.dateFmt(c.issueDate || c.createdAt) + '</td>' +
+          '<td><div class="table-actions">' +
+            '<a class="btn btn-ghost btn-sm" href="../print/certificate.html?cid=' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="Print certificate" aria-label="Print certificate ' + SS.esc(c.certNo || '') + '"><i class="fa-solid fa-print"></i></a>' +
+            '<button class="btn btn-ghost btn-sm" data-del="' + SS.esc(c.id) + '" type="button" title="Delete" aria-label="Delete certificate ' + SS.esc(c.certNo || '') + '"><i class="fa-solid fa-trash text-danger"></i></button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- issue modal ---------- */
+  function openIssueModal() {
+    var eligible = students.filter(function (s) { return s.status === 'active' || s.status === 'completed'; })
+      .sort(function (a, b) { return studentName(a).localeCompare(studentName(b)); });
+    if (!eligible.length) { SS.toast('No active or completed students found', 'warn'); return; }
+
+    var m = SS.modal({
+      title: 'Issue Certificate',
+      body:
+        '<form id="certForm" novalidate>' +
+          '<div class="form-group"><label>Student <span class="required">*</span></label>' +
+            '<select class="select" name="studentId" id="certStudent" required><option value="">— Select student —</option>' +
+            eligible.map(function (s) {
+              return '<option value="' + SS.esc(s.id) + '">' + SS.esc(studentName(s)) + ' · ' + SS.esc(s.admissionNo || '') + '</option>';
+            }).join('') +
+            '</select></div>' +
+          '<div class="form-grid">' +
+            '<div class="form-group"><label>Course (auto-filled)</label><input class="input" id="certCourse" readonly placeholder="Select a student"></div>' +
+            '<div class="form-group"><label>Grade <span class="required">*</span></label><select class="select" name="grade" id="certGrade">' +
+              '<option value="">— Select grade —</option>' +
+              GRADES.map(function (g) { return '<option value="' + g + '">' + g + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="form-group"><label>Completion Date</label><input class="input" type="date" name="completionDate" value="' + SS.today() + '"></div>' +
+          '</div>' +
+          '<p class="form-hint"><i class="fa-solid fa-circle-info"></i> Grade is pre-filled from the student’s best published result, if available. Certificate number is generated automatically.</p>' +
+        '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: 'Issue Certificate', cls: 'btn-primary', icon: 'fa-award', onClick: function (close) { saveCertificate(close); } }
+      ]
+    });
+
+    var sel = m.modal.querySelector('#certStudent');
+    sel.addEventListener('change', function () {
+      var s = stById[sel.value];
+      var courseEl = m.modal.querySelector('#certCourse');
+      var gradeEl = m.modal.querySelector('#certGrade');
+      if (!s) { courseEl.value = ''; return; }
+      courseEl.value = cname(s.courseId);
+      var bg = bestPublishedGrade(s.id);
+      if (bg && GRADES.indexOf(bg) !== -1) gradeEl.value = bg;
+    });
+  }
+
+  async function saveCertificate(close) {
+    var form = document.getElementById('certForm');
+    var v = SS.serializeForm(form);
+    var s = stById[v.studentId];
+    if (!s) { SS.toast('Select a student', 'error'); return; }
+    var grade = (v.grade || '').trim();
+    if (!grade) { SS.toast('Select a grade', 'error'); return; }
+    var cdate = v.completionDate || SS.today();
+    try {
+      await SSDB.inc('counters/certificates', 1);
+      var cnt = Math.max(1, Math.round(SS.num(await SSDB.get('counters/certificates'))));
+      var certNo = 'CERT-2025-' + pad3(cnt);
+      var nm = studentName(s);
+      await SSDB.push('certificates', {
+        certNo: certNo,
+        studentId: s.id,
+        studentName: nm,
+        fatherName: s.fatherName || '',
+        courseId: s.courseId || '',
+        courseName: cname(s.courseId),
+        completionDate: cdate,
+        grade: grade,
+        issueDate: SS.today(),
+        createdAt: new Date().toISOString()
+      });
+      close();
+      SS.toast('Certificate issued — ' + certNo, 'success');
+      SS.audit(user, 'issue certificate', certNo + ' · ' + nm + ' · grade ' + grade);
+      await load();
+    } catch (e) {
+      SS.toast('Could not issue certificate: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- delete ---------- */
+  async function deleteCertificate(c) {
+    var ok = await SS.confirm('Delete certificate ' + (c.certNo || '') + ' for ' + (c.studentName || 'this student') + '? This cannot be undone.', 'Delete Certificate');
+    if (!ok) return;
+    try {
+      await SSDB.remove('certificates/' + c.id);
+      SS.toast('Certificate deleted', 'success');
+      SS.audit(user, 'delete certificate', (c.certNo || c.id) + ' · ' + (c.studentName || ''));
+      await load();
+    } catch (e) {
+      SS.toast('Could not delete certificate: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- CSV ---------- */
+  function exportCsv() {
+    var list = filtered();
+    if (!list.length) { SS.toast('Nothing to export', 'warn'); return; }
+    var csv = SS.toCSV([
+      { key: 'certNo', label: 'Certificate No' },
+      { key: 'student', label: 'Student' },
+      { key: 'father', label: 'Father Name' },
+      { key: 'course', label: 'Course' },
+      { key: 'completionDate', label: 'Completion Date' },
+      { key: 'grade', label: 'Grade' },
+      { key: 'issueDate', label: 'Issue Date' }
+    ], list.map(function (c) {
+      return { certNo: c.certNo || '', student: c.studentName || '', father: c.fatherName || '', course: certCourse(c), completionDate: c.completionDate || '', grade: c.grade || '', issueDate: c.issueDate || '' };
+    }));
+    SS.download('ssice-certificates.csv', csv);
+    SS.toast('Certificates exported', 'success');
+  }
+
+  /* ---------- events ---------- */
+  document.getElementById('issueBtn').addEventListener('click', openIssueModal);
+  document.getElementById('certCsv').addEventListener('click', exportCsv);
+
+  document.getElementById('certSearch').addEventListener('input', SS.debounce(function (e) {
+    q = e.target.value.trim(); renderTable();
+  }, 250));
+
+  document.getElementById('certWrap').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-del]');
+    if (!del) return;
+    var c = certificates.find(function (x) { return x.id === del.getAttribute('data-del'); });
+    if (c) deleteCertificate(c);
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    load().then(function () { SS.toast('Data refreshed', 'info'); });
+  });
+
+  document.getElementById('certWrap').innerHTML = SS.skeletonRows(6, 8);
+  load().catch(function (e) { SS.toast('Failed to load certificates: ' + (e.message || e), 'error'); });
+});
+</script>
+</body>
+</html>

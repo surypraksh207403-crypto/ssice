@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Marksheet | SSICE</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/print.css?v=205">
+<style>
+  .print-toolbar{align-items:center;flex-wrap:wrap;max-width:210mm;width:100%;justify-content:space-between}
+  .print-toolbar .print-tip{font-size:.85rem;color:rgba(255,255,255,.85)}
+  .print-toolbar .btn-back{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.32)}
+</style>
+</head>
+<body class="print-screen">
+
+  <div class="print-toolbar no-print" role="toolbar" aria-label="Document actions">
+    <button class="btn btn-back" id="backBtn" type="button"><i class="fa-solid fa-arrow-left"></i> Back</button>
+    <button class="btn btn-primary" id="printBtn" type="button"><i class="fa-solid fa-print"></i> Print / Save as PDF</button>
+    <span class="print-tip"><i class="fa-solid fa-circle-info"></i> Tip: choose "Save as PDF" in the print dialog</span>
+  </div>
+
+  <div class="print-page">
+    <div id="docSlot" style="width:100%;display:flex;justify-content:center"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="../assets/js/firebase-config.js?v=205"></script>
+  <script src="../assets/js/firebase-init.js?v=205"></script>
+  <script src="../assets/js/demo-data.js?v=205"></script>
+  <script src="../assets/js/ssice.js?v=205"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var DEFAULTS = {
+      name: 'S.S. Institute of Computer Education', shortName: 'SSICE',
+      tagline: 'Grow Your Career With Technology.',
+      address: 'Near Vivan International School, Mandawali Chauraha, District Kasganj, Uttar Pradesh – 207403',
+      phone: '+91 7983376963', email: 'office.ssice@gmail.com',
+      website: 'ssice.in', sessionYear: '2025-26'
+    };
+
+    function fmtSettings(s) { return Object.assign({}, DEFAULTS, s || {}); }
+
+    function noticeCard(icon, title, msg, showLogin) {
+      var action = showLogin
+        ? '<a class="btn btn-primary" href="../login.html" style="margin-top:6px"><i class="fa-solid fa-right-to-bracket"></i> Go to Login</a>'
+        : '<a class="btn btn-outline" href="../index.html" style="margin-top:6px"><i class="fa-solid fa-house"></i> Back to Website</a>';
+      return '<div class="auth-wrap" style="min-height:auto;width:100%">' +
+        '<div class="auth-card" style="max-width:460px;text-align:center">' +
+        '<i class="fa-solid ' + icon + '" style="font-size:2.4rem;color:#6C3BFF"></i>' +
+        '<h1 style="font-size:1.3rem;margin-top:10px">' + SS.esc(title) + '</h1>' +
+        '<p class="auth-sub">' + SS.esc(msg) + '</p>' + action + '</div></div>';
+    }
+
+    function denyCard() {
+      var pb = document.getElementById('printBtn');
+      if (pb) pb.style.display = 'none';
+      return noticeCard('fa-lock', 'Access Denied',
+        'Access denied — please login with the correct account.', true);
+    }
+
+    async function guardUser(studentId) {
+      var user = await SS.authOnce();
+      if (!user) return null;
+      if (user.role === 'admin') return user;
+      if (user.role === 'student') return String(user.refId) === String(studentId) ? user : null;
+      if (user.role === 'parent') {
+        try {
+          var parent = await SSDB.get('parents/' + user.refId);
+          if (parent && parent.studentIds && parent.studentIds[studentId]) return user;
+        } catch (e) { /* fall through */ }
+        return null;
+      }
+      return null;
+    }
+
+    function headHTML(S) {
+      return '<div class="print-head">' +
+        '<img class="print-logo" src="../assets/img/logo.svg" alt="SSICE Logo" onerror="this.style.display=\'none\'">' +
+        '<div style="flex:1;min-width:0">' +
+        '<div class="ph-name">' + SS.esc(S.name) + '</div>' +
+        '<div class="ph-tag">' + SS.esc(S.tagline || '') + '</div>' +
+        '<div class="ph-sub">' + SS.esc(S.address || '') + '</div>' +
+        '<div class="ph-sub"><i class="fa-solid fa-phone-volume"></i> ' + SS.esc(S.phone || '') +
+        ' &nbsp;·&nbsp; <i class="fa-solid fa-envelope"></i> ' + SS.esc(S.email || '') + '</div>' +
+        '</div></div>';
+    }
+
+    SS.pageReady(async function () {
+      var slot = document.getElementById('docSlot');
+
+      document.getElementById('backBtn').addEventListener('click', function () {
+        if (window.history.length > 1) window.history.back();
+        else location.replace('../index.html');
+      });
+      document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+
+      slot.innerHTML = '<div class="spinner-wrap" style="color:#EDE9FF;min-height:180px"><div class="spinner"></div><span>Loading document…</span></div>';
+
+      try {
+        var settings = await SSDB.get('settings');
+        var S = fmtSettings(settings);
+
+        /* ---- load record: ?rid={resultId} OR ?ms={marksheetId} ---- */
+        var result = null, marksheetNo = '', msheet = null;
+        var rid = SS.qs('rid'), ms = SS.qs('ms');
+
+        if (rid) {
+          result = await SSDB.get('results/' + rid);
+        } else if (ms) {
+          msheet = await SSDB.get('marksheets/' + ms);
+          if (msheet) {
+            marksheetNo = msheet.marksheetNo || '';
+            var allResults = await SSDB.list('results');
+            for (var i = 0; i < allResults.length; i++) {
+              if (allResults[i].examId === msheet.examId && allResults[i].studentId === msheet.studentId) {
+                result = allResults[i]; break;
+              }
+            }
+          }
+        }
+
+        if (!msheet && !result) {
+          slot.innerHTML = noticeCard('fa-file-circle-xmark', 'Document Not Found',
+            'The requested marksheet could not be found. Please check the link or contact the institute office.', false);
+          return;
+        }
+        if (msheet && !result) {
+          slot.innerHTML = noticeCard('fa-file-circle-exclamation', 'Result Record Missing',
+            'This marksheet is registered but no matching result record was found. Please contact the institute office.', false);
+          return;
+        }
+
+        /* ---- guards ---- */
+        var user = await guardUser(result.studentId);
+        if (!user) { slot.innerHTML = denyCard(); return; }
+
+        if (!result.published && user.role !== 'admin') {
+          slot.innerHTML = noticeCard('fa-hourglass-half', 'Result Not Yet Published',
+            'Result not yet published — please check back after the official declaration date.', false);
+          return;
+        }
+
+        var exam = result.examId ? await SSDB.get('exams/' + result.examId) : null;
+        var session = (exam && exam.session) || S.sessionYear || '—';
+
+        /* ---- subject rows ---- */
+        var subjects = [];
+        var sm = result.subjectMarks || {};
+        Object.keys(sm).forEach(function (k) { subjects.push(sm[k]); });
+
+        var rows = subjects.length
+          ? subjects.map(function (s, idx) {
+              return '<tr><td>' + (idx + 1) + '</td><td>' + SS.esc(s.name || '—') + '</td>' +
+                '<td>' + SS.num(s.max) + '</td><td><b>' + SS.num(s.obtained) + '</b></td></tr>';
+            }).join('')
+          : '<tr><td colspan="4" style="text-align:center;color:#888">No subject marks recorded</td></tr>';
+
+        var pct = Math.round(SS.num(result.percentage) * 100) / 100;
+        var grade = result.grade || SS.grade(pct);
+        var isPass = String(result.status || '').toLowerCase() === 'pass';
+
+        /* ---- document ---- */
+        slot.innerHTML =
+          '<div class="print-doc">' +
+            headHTML(S) +
+            '<div class="print-title">Statement of Marks</div>' +
+            '<div class="print-meta">' +
+              '<div class="pm-box">' +
+                '<div>Name: <b>' + SS.esc(result.studentName || '—') + '</b></div>' +
+                '<div>Father&#39;s Name: <b>' + SS.esc(result.fatherName || '—') + '</b></div>' +
+              '</div>' +
+              '<div class="pm-box">' +
+                '<div>Roll No: <b>' + SS.esc(result.rollNo || '—') + '</b></div>' +
+                '<div>Registration No: <b>' + SS.esc(result.registrationNo || '—') + '</b></div>' +
+              '</div>' +
+              '<div class="pm-box">' +
+                '<div>Course: <b>' + SS.esc(result.courseName || '—') + '</b></div>' +
+                '<div>Examination: <b>' + SS.esc(result.examName || '—') + '</b></div>' +
+                '<div>Session: <b>' + SS.esc(session) + '</b></div>' +
+                (marksheetNo ? '<div>Marksheet No: <b>' + SS.esc(marksheetNo) + '</b></div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<table class="print-table">' +
+              '<thead><tr><th style="width:44px">S.No</th><th>Subject</th><th>Maximum Marks</th><th>Marks Obtained</th></tr></thead>' +
+              '<tbody>' + rows + '</tbody>' +
+              '<tfoot><tr><td colspan="2">Grand Total</td><td>' + SS.num(result.totalMarks) + '</td><td>' + SS.num(result.obtainedMarks) + '</td></tr></tfoot>' +
+            '</table>' +
+            '<div class="print-row2">' +
+              '<div class="print-stat"><div class="ps-k">Percentage</div><div class="ps-v">' + pct + '%</div></div>' +
+              '<div class="print-stat"><div class="ps-k">Grade</div><div class="ps-v">' + SS.esc(grade) + '</div></div>' +
+              '<div class="print-stat"><div class="ps-k">Result</div><div class="ps-v" style="color:' + (isPass ? '#16A34A' : '#DC2626') + '">' + (isPass ? 'PASS' : 'FAIL') + '</div></div>' +
+              '<div class="print-stat"><div class="ps-k">Declaration Date</div><div class="ps-v">' + SS.esc(SS.dateFmt(result.declaredAt)) + '</div></div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:flex-end;gap:14px">' +
+              '<div class="print-sign" style="flex:1;margin-top:0;padding-top:0">' +
+                '<div class="sig"><div class="sig-line">Examination Controller</div><div class="sig-role">Signature</div></div>' +
+                '<div class="sig"><div class="sig-line">Center Head</div><div class="sig-role">Signature</div></div>' +
+              '</div>' +
+              '<div class="print-seal">OFFICIAL<br>SEAL<br>SSICE</div>' +
+            '</div>' +
+            '<div class="print-watermark">SSICE</div>' +
+            '<div class="print-foot">' +
+              '<span>Computer generated marksheet · Verify at ' + SS.esc(S.website || 'ssice.in') + '/result-verification.html</span>' +
+              '<span>Generated: ' + SS.esc(SS.dateTimeFmt(new Date().toISOString())) + '</span>' +
+            '</div>' +
+          '</div>';
+      } catch (err) {
+        console.error(err);
+        slot.innerHTML = noticeCard('fa-triangle-exclamation', 'Something Went Wrong',
+          err && err.message ? err.message : 'Failed to load the document. Please try again.', false);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

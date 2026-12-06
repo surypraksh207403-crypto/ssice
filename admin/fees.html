@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fees | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="fees">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Fees Management</h1>
+          <p>Fee accounts, payment collection &amp; printable receipts</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="feeKpis">
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-file-invoice-dollar"></i></span><div><div class="stat-value" id="kDemand">₹0</div><div class="stat-label">Total Fee Demand</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><div class="stat-value" id="kCollected">₹0</div><div class="stat-label">Collected</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-hourglass-half"></i></span><div><div class="stat-value" id="kOutstanding">₹0</div><div class="stat-label">Outstanding</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(168,85,247,.14);color:var(--accent)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value" id="kPaidCount">0</div><div class="stat-label">Fully Paid Accounts</div></div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="accounts" type="button"><i class="fa-solid fa-wallet"></i> Fee Accounts</button>
+        <button class="tab" data-tab="payments" type="button"><i class="fa-solid fa-receipt"></i> Payments</button>
+      </div>
+
+      <section id="tab-accounts">
+        <div class="data-card">
+          <div class="toolbar">
+            <div class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input class="input" id="accSearch" placeholder="Search name / admission no…"></div>
+            <div class="flex gap-2 wrap" id="statusChips" role="group" aria-label="Filter by fee status">
+              <button class="chip active" data-status="all" type="button">All</button>
+              <button class="chip" data-status="paid" type="button">Paid</button>
+              <button class="chip" data-status="partial" type="button">Partial</button>
+              <button class="chip" data-status="unpaid" type="button">Unpaid</button>
+            </div>
+            <select class="select" id="accCourse" aria-label="Filter by course" style="min-width:190px"><option value="all">All Courses</option></select>
+            <div class="spacer"></div>
+            <span class="table-count" id="accCount"></span>
+            <button class="btn btn-outline btn-sm" id="accCsv" type="button"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div id="accountsWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+      </section>
+
+      <section id="tab-payments" style="display:none">
+        <div class="data-card">
+          <div class="toolbar">
+            <input type="month" class="input" id="payMonth" title="Filter by month (empty = all months)" aria-label="Filter by month" style="min-width:170px">
+            <select class="select" id="payMode" aria-label="Filter by payment mode" style="min-width:140px">
+              <option value="all">All Modes</option>
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="bank">Bank</option>
+              <option value="cheque">Cheque</option>
+            </select>
+            <div class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input class="input" id="paySearch" placeholder="Search student…"></div>
+            <div class="spacer"></div>
+            <span class="table-count" id="payCount"></span>
+            <button class="btn btn-outline btn-sm" id="payCsv" type="button"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div id="paymentsWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var pad3 = function (n) { return String(n).padStart(3, '0'); };
+
+  var fees = [], payments = [], students = [], courses = [];
+  var stById = {}, courseLabel = {};
+  var accState = { q: '', status: 'all', courseId: 'all' };
+  var payState = { month: '', mode: 'all', q: '' };
+
+  /* ---------- helpers ---------- */
+  function nameOfStudent(s) { return s ? ((s.firstName || '') + ' ' + (s.lastName || '')).trim() : ''; }
+  function nameOf(id) { return nameOfStudent(stById[id]); }
+  function cname(id) { return courseLabel[id] || '—'; }
+  function feeName(f) { return f.studentName || nameOf(f.studentId) || 'Unknown student'; }
+  function feeCourse(f) { return f.courseName || cname(f.courseId); }
+  function feeAdmission(f) { return f.admissionNo || (stById[f.studentId] ? stById[f.studentId].admissionNo : '') || '—'; }
+  function balanceOf(f) { return Math.round((SS.num(f.totalFees) - SS.num(f.paidAmount)) * 100) / 100; }
+  function avatarFor(f) {
+    var s = stById[f.studentId];
+    if (s) return SS.photoAvatar(s.photo, feeName(f));
+    return SS.avatar(feeName(f));
+  }
+  function payStudentName(p) { return nameOf(p.studentId) || '(removed student)'; }
+
+  /* ---------- load ---------- */
+  async function load() {
+    var res = await Promise.all([
+      SSDB.list('fees'), SSDB.list('feePayments'), SSDB.list('students'), SSDB.list('courses')
+    ]);
+    fees = res[0]; payments = res[1]; students = res[2]; courses = res[3];
+    stById = {}; students.forEach(function (s) { stById[s.id] = s; });
+    courseLabel = {}; courses.forEach(function (c) { courseLabel[c.id] = (c.code ? c.code + ' · ' : '') + c.name; });
+    render();
+  }
+
+  function render() {
+    renderKpis();
+    renderCourseOptions();
+    renderAccounts();
+    renderPayments();
+  }
+
+  function renderKpis() {
+    var demand = fees.reduce(function (t, f) { return t + SS.num(f.totalFees); }, 0);
+    var collected = payments.reduce(function (t, p) { return t + SS.num(p.amount); }, 0);
+    var outstanding = Math.max(demand - collected, 0);
+    var paidCount = fees.filter(function (f) { return f.status === 'paid' || balanceOf(f) <= 0; }).length;
+    document.getElementById('kDemand').textContent = SS.money(demand);
+    document.getElementById('kCollected').textContent = SS.money(collected);
+    document.getElementById('kOutstanding').textContent = SS.money(outstanding);
+    document.getElementById('kPaidCount').textContent = paidCount;
+  }
+
+  function renderCourseOptions() {
+    var sel = document.getElementById('accCourse');
+    var cur = accState.courseId;
+    sel.innerHTML = '<option value="all">All Courses</option>' + courses.map(function (c) {
+      return '<option value="' + SS.esc(c.id) + '">' + SS.esc(cname(c.id)) + '</option>';
+    }).join('');
+    sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; }) ? cur : 'all';
+    accState.courseId = sel.value;
+  }
+
+  /* ---------- fee accounts tab ---------- */
+  function filteredAccounts() {
+    var q = accState.q.toLowerCase();
+    return fees.filter(function (f) {
+      if (accState.status !== 'all' && (f.status || 'unpaid') !== accState.status) return false;
+      if (accState.courseId !== 'all' && f.courseId !== accState.courseId) return false;
+      if (q) {
+        var hay = (feeName(f) + ' ' + feeAdmission(f)).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      return balanceOf(b) - balanceOf(a) || feeName(a).localeCompare(feeName(b));
+    });
+  }
+
+  function renderAccounts() {
+    var wrap = document.getElementById('accountsWrap');
+    var list = filteredAccounts();
+    document.getElementById('accCount').textContent = list.length + ' of ' + fees.length + ' accounts';
+    if (!fees.length) {
+      wrap.innerHTML = SS.empty('fa-wallet', 'No fee accounts yet — accounts appear once students are admitted');
+      return;
+    }
+    if (!list.length) {
+      wrap.innerHTML = SS.empty('fa-filter', 'No fee accounts match the current filters');
+      return;
+    }
+    wrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>Student</th><th>Admission No</th><th>Course</th><th>Total Fees</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th>' +
+      '</tr></thead><tbody>' + list.map(function (f) {
+        var nm = feeName(f), bal = balanceOf(f);
+        return '<tr>' +
+          '<td><div class="flex gap-2" style="align-items:center">' + avatarFor(f) + '<div><b>' + SS.esc(nm) + '</b></div></div></td>' +
+          '<td>' + SS.esc(feeAdmission(f)) + '</td>' +
+          '<td>' + SS.esc(feeCourse(f)) + '</td>' +
+          '<td>' + SS.money(f.totalFees) + '</td>' +
+          '<td>' + SS.money(f.paidAmount) + '</td>' +
+          '<td><b class="' + (bal > 0 ? 'text-danger' : 'text-success') + '">' + SS.money(bal) + '</b></td>' +
+          '<td>' + SS.statusBadge(f.status || 'unpaid') + '</td>' +
+          '<td><div class="table-actions">' +
+            '<button class="btn btn-ghost btn-sm" data-pay="' + SS.esc(f.id) + '" type="button" title="Record Payment" aria-label="Record payment for ' + SS.esc(nm) + '"' + (bal <= 0 ? ' disabled' : '') + '><i class="fa-solid fa-indian-rupee-sign"></i></button>' +
+            '<button class="btn btn-ghost btn-sm" data-hist="' + SS.esc(f.id) + '" type="button" title="Payment History" aria-label="Payment history for ' + SS.esc(nm) + '"><i class="fa-solid fa-receipt"></i></button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- record payment modal ---------- */
+  function openPayModal(f) {
+    var bal = balanceOf(f), nm = feeName(f);
+    var m = SS.modal({
+      title: 'Record Payment',
+      body:
+        '<div class="flex gap-2 mb-3" style="align-items:center">' +
+          avatarFor(f) +
+          '<div><b>' + SS.esc(nm) + '</b><div class="text-muted" style="font-size:.8rem">' + SS.esc(feeAdmission(f)) + ' · ' + SS.esc(feeCourse(f)) + '</div></div>' +
+          '<div style="margin-left:auto;text-align:right">' +
+            '<div class="text-muted" style="font-size:.75rem">Outstanding Balance</div>' +
+            '<div class="text-danger" style="font-family:var(--font-head);font-weight:800;font-size:1.3rem">' + SS.money(bal) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<form id="payForm" novalidate>' +
+          '<div class="form-grid">' +
+            '<div class="form-group"><label>Amount (₹) <span class="required">*</span></label><input class="input" type="number" name="amount" min="1" step="0.01" value="' + (bal > 0 ? bal : '') + '" required></div>' +
+            '<div class="form-group"><label>Mode <span class="required">*</span></label><select class="select" name="mode" required><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank Transfer</option><option value="cheque">Cheque</option></select></div>' +
+            '<div class="form-group"><label>Transaction ID</label><input class="input" name="transactionId" placeholder="UPI / Bank reference"></div>' +
+            '<div class="form-group"><label>Date</label><input class="input" type="date" name="date" value="' + SS.today() + '"></div>' +
+            '<div class="form-group full"><label>Remarks</label><input class="input" name="remarks" placeholder="e.g. 2nd installment"></div>' +
+          '</div>' +
+          '<p class="form-hint">Transaction ID is required for UPI &amp; Bank payments. Receipt number is generated automatically.</p>' +
+        '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: 'Save Payment', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { savePayment(close, f); } }
+      ]
+    });
+    return m;
+  }
+
+  async function savePayment(close, f) {
+    var form = document.getElementById('payForm');
+    var v = SS.serializeForm(form);
+    var amt = Math.round(SS.num(v.amount) * 100) / 100;
+    if (!(amt > 0)) { SS.toast('Enter a valid amount greater than ₹0', 'error'); return; }
+    if (amt > balanceOf(f) + 0.001) { SS.toast('Amount cannot exceed the outstanding balance (' + SS.money(balanceOf(f)) + ')', 'error'); return; }
+    if (!v.mode) { SS.toast('Select a payment mode', 'error'); return; }
+    var tid = (v.transactionId || '').trim();
+    if ((v.mode === 'upi' || v.mode === 'bank') && !tid) { SS.toast('Transaction ID is required for ' + v.mode.toUpperCase() + ' payments', 'error'); return; }
+    try {
+      await SSDB.inc('counters/receipts', 1);
+      var cnt = Math.max(1, Math.round(SS.num(await SSDB.get('counters/receipts'))));
+      var receiptNo = 'RCPT-2025-' + pad3(cnt);
+      await SSDB.push('feePayments', {
+        studentId: f.studentId, receiptNo: receiptNo, amount: amt, mode: v.mode,
+        transactionId: tid, date: v.date || SS.today(), collectedBy: user.name || '',
+        remarks: (v.remarks || '').trim(), createdAt: new Date().toISOString()
+      });
+      var newPaid = Math.round((SS.num(f.paidAmount) + amt) * 100) / 100;
+      var nb = Math.round((SS.num(f.totalFees) - newPaid) * 100) / 100;
+      var status = nb <= 0 ? 'paid' : (newPaid > 0 ? 'partial' : 'unpaid');
+      await SSDB.update('fees/' + f.id, { paidAmount: newPaid, status: status });
+      close();
+      SS.toast('Payment recorded — Receipt ' + receiptNo, 'success');
+      SS.audit(user, 'record fee payment', receiptNo + ' · ' + SS.money(amt) + ' · ' + feeName(f));
+      await load();
+    } catch (e) {
+      SS.toast('Could not save payment: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- history modal ---------- */
+  function openHistoryModal(f) {
+    var list = payments.filter(function (p) { return p.studentId === f.studentId; })
+      .sort(function (a, b) { return (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''); });
+    var body;
+    if (!list.length) {
+      body = SS.empty('fa-receipt', 'No payments recorded yet for this student');
+    } else {
+      var total = list.reduce(function (t, p) { return t + SS.num(p.amount); }, 0);
+      body =
+        '<div class="flex between mb-2"><span class="text-muted" style="font-size:.85rem">' + list.length + ' payment(s) · total <b class="text-success">' + SS.money(total) + '</b></span>' +
+        '<span class="text-muted" style="font-size:.85rem">Balance <b class="' + (balanceOf(f) > 0 ? 'text-danger' : 'text-success') + '">' + SS.money(balanceOf(f)) + '</b></span></div>' +
+        list.map(function (p) {
+          return '<div class="fee-row">' +
+            '<div><b style="font-size:.88rem">' + SS.esc(p.receiptNo || '—') + '</b> ' + SS.statusBadge(p.mode) +
+            '<div class="text-muted" style="font-size:.76rem">' + SS.dateFmt(p.date || p.createdAt) +
+            (p.remarks ? ' · ' + SS.esc(p.remarks) : '') + '</div></div>' +
+            '<div class="flex gap-2" style="align-items:center">' +
+              '<span class="fee-amount">' + SS.money(p.amount) + '</span>' +
+              '<a class="btn btn-outline btn-sm" href="../print/receipt.html?pid=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener"><i class="fa-solid fa-print"></i> Receipt</a>' +
+            '</div></div>';
+        }).join('');
+    }
+    SS.modal({
+      title: 'Payment History — ' + feeName(f), size: 'lg', body: body,
+      actions: [{ label: 'Close', cls: 'btn-ghost' }]
+    });
+  }
+
+  /* ---------- payments tab ---------- */
+  function filteredPayments() {
+    return payments.filter(function (p) {
+      if (payState.month && SS.monthKey(p.date || p.createdAt) !== payState.month) return false;
+      if (payState.mode !== 'all' && p.mode !== payState.mode) return false;
+      if (payState.q && payStudentName(p).toLowerCase().indexOf(payState.q.toLowerCase()) === -1) return false;
+      return true;
+    }).sort(function (a, b) { return (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''); });
+  }
+
+  function renderPayments() {
+    var wrap = document.getElementById('paymentsWrap');
+    var list = filteredPayments();
+    document.getElementById('payCount').textContent = list.length + ' of ' + payments.length + ' payments';
+    if (!payments.length) {
+      wrap.innerHTML = SS.empty('fa-receipt', 'No payments recorded yet');
+      return;
+    }
+    if (!list.length) {
+      wrap.innerHTML = SS.empty('fa-filter', 'No payments match the current filters');
+      return;
+    }
+    wrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>Receipt No</th><th>Student</th><th>Date</th><th>Mode</th><th>Transaction ID</th><th>Amount</th><th>Collected By</th><th>Receipt</th>' +
+      '</tr></thead><tbody>' + list.map(function (p) {
+        return '<tr>' +
+          '<td><b>' + SS.esc(p.receiptNo || '—') + '</b></td>' +
+          '<td>' + SS.esc(payStudentName(p)) + '</td>' +
+          '<td>' + SS.dateFmt(p.date || p.createdAt) + '</td>' +
+          '<td>' + SS.statusBadge(p.mode) + '</td>' +
+          '<td>' + (p.transactionId ? SS.esc(p.transactionId) : '<span class="text-muted">—</span>') + '</td>' +
+          '<td><b class="text-success">' + SS.money(p.amount) + '</b></td>' +
+          '<td>' + SS.esc(p.collectedBy || '—') + '</td>' +
+          '<td><a class="btn btn-ghost btn-sm" href="../print/receipt.html?pid=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener" title="Print receipt" aria-label="Print receipt ' + SS.esc(p.receiptNo || '') + '"><i class="fa-solid fa-print"></i></a></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- CSV exports ---------- */
+  function exportAccountsCsv() {
+    var list = filteredAccounts();
+    if (!list.length) { SS.toast('Nothing to export', 'warn'); return; }
+    var csv = SS.toCSV([
+      { key: 'student', label: 'Student' },
+      { key: 'admissionNo', label: 'Admission No' },
+      { key: 'course', label: 'Course' },
+      { key: 'total', label: 'Total Fees', fmt: function (r) { return SS.num(r.total); } },
+      { key: 'paid', label: 'Paid', fmt: function (r) { return SS.num(r.paid); } },
+      { key: 'balance', label: 'Balance', fmt: function (r) { return SS.num(r.balance); } },
+      { key: 'status', label: 'Status' }
+    ], list.map(function (f) {
+      return { student: feeName(f), admissionNo: feeAdmission(f), course: feeCourse(f), total: f.totalFees, paid: f.paidAmount, balance: balanceOf(f), status: f.status || 'unpaid' };
+    }));
+    SS.download('ssice-fee-accounts.csv', csv);
+    SS.toast('Fee accounts exported', 'success');
+  }
+
+  function exportPaymentsCsv() {
+    var list = filteredPayments();
+    if (!list.length) { SS.toast('Nothing to export', 'warn'); return; }
+    var csv = SS.toCSV([
+      { key: 'receiptNo', label: 'Receipt No' },
+      { key: 'date', label: 'Date' },
+      { key: 'student', label: 'Student' },
+      { key: 'mode', label: 'Mode' },
+      { key: 'transactionId', label: 'Transaction ID' },
+      { key: 'amount', label: 'Amount', fmt: function (r) { return SS.num(r.amount); } },
+      { key: 'collectedBy', label: 'Collected By' }
+    ], list.map(function (p) {
+      return { receiptNo: p.receiptNo || '', date: p.date || '', student: payStudentName(p), mode: p.mode || '', transactionId: p.transactionId || '', amount: p.amount, collectedBy: p.collectedBy || '' };
+    }));
+    SS.download('ssice-fee-payments.csv', csv);
+    SS.toast('Payments exported', 'success');
+  }
+
+  /* ---------- events ---------- */
+  document.getElementById('accSearch').addEventListener('input', SS.debounce(function (e) {
+    accState.q = e.target.value.trim(); renderAccounts();
+  }, 250));
+
+  document.getElementById('statusChips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    accState.status = b.getAttribute('data-status');
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('active', c === b); });
+    renderAccounts();
+  });
+
+  document.getElementById('accCourse').addEventListener('change', function (e) {
+    accState.courseId = e.target.value; renderAccounts();
+  });
+
+  document.getElementById('accCsv').addEventListener('click', exportAccountsCsv);
+  document.getElementById('payCsv').addEventListener('click', exportPaymentsCsv);
+
+  document.getElementById('payMonth').addEventListener('change', function (e) { payState.month = e.target.value; renderPayments(); });
+  document.getElementById('payMode').addEventListener('change', function (e) { payState.mode = e.target.value; renderPayments(); });
+  document.getElementById('paySearch').addEventListener('input', SS.debounce(function (e) {
+    payState.q = e.target.value.trim(); renderPayments();
+  }, 250));
+
+  document.getElementById('accountsWrap').addEventListener('click', function (e) {
+    var pay = e.target.closest('[data-pay]');
+    var hist = e.target.closest('[data-hist]');
+    if (pay) {
+      var f = fees.find(function (x) { return x.id === pay.getAttribute('data-pay'); });
+      if (f) openPayModal(f);
+    } else if (hist) {
+      var f2 = fees.find(function (x) { return x.id === hist.getAttribute('data-hist'); });
+      if (f2) openHistoryModal(f2);
+    }
+  });
+
+  document.querySelectorAll('.tab[data-tab]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      document.querySelectorAll('.tab[data-tab]').forEach(function (x) { x.classList.toggle('active', x === t); });
+      document.getElementById('tab-accounts').style.display = t.getAttribute('data-tab') === 'accounts' ? '' : 'none';
+      document.getElementById('tab-payments').style.display = t.getAttribute('data-tab') === 'payments' ? '' : 'none';
+    });
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    load().then(function () { SS.toast('Data refreshed', 'info'); });
+  });
+
+  document.getElementById('accountsWrap').innerHTML = SS.skeletonRows(6, 8);
+  document.getElementById('paymentsWrap').innerHTML = SS.skeletonRows(6, 8);
+  load().catch(function (e) { SS.toast('Failed to load fee data: ' + (e.message || e), 'error'); });
+});
+</script>
+</body>
+</html>

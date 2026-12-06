@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Child Profile | SSICE Parent</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="child-profile">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Child Profile</h1>
+          <p>Complete profile of your child — read-only view</p>
+        </div>
+      </div>
+
+      <div class="data-card mb-3">
+        <div class="flex gap-2 wrap" id="childChips" role="group" aria-label="Select child">
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+        </div>
+      </div>
+
+      <div id="profileArea">
+        <div class="data-card mb-3"><div class="skeleton" style="height:320px;border-radius:12px"></div></div>
+        <div class="grid-2" style="gap:20px">
+          <div class="data-card"><div class="skeleton" style="height:240px;border-radius:12px"></div></div>
+          <div class="data-card"><div class="skeleton" style="height:240px;border-radius:12px"></div></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/parent.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['parent'], 'login.html');
+  if (!user) return;
+
+  var chipsEl = document.getElementById('childChips');
+  var area = document.getElementById('profileArea');
+
+  /* ---------- parent + children ---------- */
+  var me = null;
+  try { me = await SSDB.get('parents/' + user.refId); } catch (e) { me = null; }
+  var childIds = (me && me.studentIds) ? Object.keys(me.studentIds) : [];
+
+  function kidsEmpty() {
+    return (me === null)
+      ? SS.empty('fa-user-slash', 'Parent profile not found — contact institute office')
+      : SS.empty('fa-children', 'No children linked — contact institute office');
+  }
+  function fullName(s) { return ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.admissionNo || 'Student'; }
+  function initials(name) {
+    var p = String(name).trim().split(/\s+/);
+    return ((p[0] || '')[0] || '?') + ((p[1] || '')[0] || '');
+  }
+
+  if (!me || !childIds.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  var recs = await Promise.all(childIds.map(function (id) {
+    return SSDB.get('students/' + id).catch(function () { return null; });
+  }));
+  var children = [];
+  childIds.forEach(function (id, i) { if (recs[i]) children.push(Object.assign({ id: id }, recs[i])); });
+  if (!children.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  var lists = await Promise.all([
+    SSDB.list('courses').catch(function () { return []; }),
+    SSDB.list('batches').catch(function () { return []; })
+  ]);
+  var courses = lists[0], batches = lists[1];
+
+  var current = SS.qs('sid');
+  if (!children.some(function (c) { return c.id === current; })) current = children[0].id;
+
+  /* ---------- child selector chips (photo avatar + name) ---------- */
+  function renderChips() {
+    chipsEl.innerHTML = children.map(function (c) {
+      var nm = fullName(c);
+      return `
+        <button type="button" class="chip${c.id === current ? ' active' : ''}" data-sid="${SS.esc(c.id)}" aria-pressed="${c.id === current}">
+          ${SS.photoAvatar(c.photo, nm, 'sm')} ${SS.esc(nm)}
+        </button>`;
+    }).join('');
+  }
+
+  chipsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sid]');
+    if (!b) return;
+    var sid = b.getAttribute('data-sid');
+    if (sid === current || !children.some(function (c) { return c.id === sid; })) return;
+    current = sid;
+    try { history.replaceState(null, '', location.pathname + '?sid=' + encodeURIComponent(sid)); } catch (err) {}
+    renderChips();
+    renderProfile();
+  });
+
+  function dl(k, v) {
+    return '<div class="dl-item"><span class="dl-k">' + k + '</span><span class="dl-v">' + v + '</span></div>';
+  }
+
+  /* ---------- profile render (READ-ONLY: no edit buttons) ---------- */
+  function renderProfile() {
+    var s = children.find(function (c) { return c.id === current; });
+    if (!s) { area.innerHTML = kidsEmpty(); return; }
+    var name = fullName(s);
+    var course = courses.find(function (c) { return c.id === s.courseId; }) || null;
+    var batch = batches.find(function (b) { return b.id === s.batchId; }) || null;
+
+    var photoHtml = s.photo
+      ? '<div class="profile-photo"><img src="' + SS.esc(s.photo) + '" alt="' + SS.esc(name) + '"></div>'
+      : '<div class="profile-photo">' + SS.esc(initials(name)) + '</div>';
+
+    var courseHtml = course ? `
+        <h3 style="font-size:1.05rem" class="mb-2"><i class="fa-solid fa-book-open"></i> Course Details</h3>
+        <h4 style="font-size:1.15rem;margin:0 0 10px">${SS.esc(course.name)}</h4>
+        <div class="flex gap-2 wrap mb-2">
+          ${course.code ? '<span class="badge badge-primary">' + SS.esc(course.code) + '</span>' : ''}
+          ${course.category ? '<span class="badge badge-info">' + SS.esc(course.category) + '</span>' : ''}
+          ${course.active === false ? '<span class="badge badge-muted">DISCONTINUED</span>' : ''}
+        </div>
+        <div class="detail-list" style="grid-template-columns:1fr">
+          ${dl('Duration', course.durationMonths ? SS.num(course.durationMonths) + ' months' : '—')}
+          ${dl('Course Fees', SS.money(course.fees))}
+          ${dl('Subjects', SS.esc(course.subjects || '—'))}
+        </div>
+        ${course.syllabus ? '<div class="mt-3"><b style="font-size:.86rem">Syllabus</b><div class="text-muted mt-1" style="font-size:.86rem;line-height:1.75">' + SS.nl2br(course.syllabus) + '</div></div>' : ''}`
+      : SS.empty('fa-book-open', 'Course information not available');
+
+    var batchHtml = batch ? `
+        <h3 style="font-size:1.05rem" class="mb-2"><i class="fa-solid fa-users"></i> Batch Details</h3>
+        <h4 style="font-size:1.15rem;margin:0 0 10px">${SS.esc(batch.name)}</h4>
+        <div class="detail-list" style="grid-template-columns:1fr">
+          ${dl('Timing', SS.esc(batch.timing || '—'))}
+          ${dl('Start Date', batch.startDate ? SS.dateFmt(batch.startDate) : '—')}
+          ${dl('Capacity', batch.capacity ? SS.num(batch.capacity) + ' students' : '—')}
+          ${dl('Status', SS.statusBadge(batch.active === false ? 'inactive' : 'active'))}
+        </div>`
+      : SS.empty('fa-users', 'Batch not assigned yet');
+
+    area.innerHTML = `
+      <div class="data-card mb-3">
+        <div class="flex gap-2 wrap" style="align-items:center;margin-bottom:18px">
+          ${photoHtml}
+          <div style="flex:1;min-width:220px">
+            <h2 style="font-size:1.35rem;margin:0 0 4px">${SS.esc(name)}</h2>
+            <div class="text-muted" style="font-size:.9rem">${SS.esc(s.admissionNo || '—')} · Session ${SS.esc(s.session || '—')}</div>
+            <div class="flex gap-2 wrap mt-2">${SS.statusBadge(s.status || 'active')}</div>
+          </div>
+        </div>
+        <div class="detail-list">
+          ${dl('Full Name', SS.esc(name))}
+          ${dl('Admission No', SS.esc(s.admissionNo || '—'))}
+          ${dl('Roll No', SS.esc(s.rollNo || '—'))}
+          ${dl('Registration No', SS.esc(s.registrationNo || '—'))}
+          ${dl("Father's Name", SS.esc(s.fatherName || '—'))}
+          ${dl("Mother's Name", SS.esc(s.motherName || '—'))}
+          ${dl('Date of Birth', s.dob ? SS.dateFmt(s.dob) : '—')}
+          ${dl('Gender', SS.esc(s.gender || '—'))}
+          ${dl('Email', SS.esc(s.email || '—'))}
+          ${dl('Phone', SS.esc(s.phone || '—'))}
+          ${dl('Address', SS.esc(s.address || '—'))}
+          ${dl('City', SS.esc(s.city || '—'))}
+          ${dl('State', SS.esc(s.state || '—'))}
+          ${dl('PIN Code', SS.esc(s.pin || '—'))}
+          ${dl('Admission Date', s.admissionDate ? SS.dateFmt(s.admissionDate) : '—')}
+          ${dl('Session', SS.esc(s.session || '—'))}
+          ${dl('Status', SS.statusBadge(s.status || 'active'))}
+        </div>
+      </div>
+      <div class="grid-2" style="gap:20px">
+        <div class="data-card">${courseHtml}</div>
+        <div class="data-card">${batchHtml}</div>
+      </div>`;
+  }
+
+  renderChips();
+  renderProfile();
+});
+</script>
+</body>
+</html>

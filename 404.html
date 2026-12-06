@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page Not Found | SSICE Institute</title>
+<meta name="description" content="The page you are looking for was not found on the SSICE website. Head back to our homepage, courses or contact page.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .hero.nf-hero{padding:96px 0 100px}
+  .nf-code{font-family:var(--font-head);font-weight:800;line-height:1;font-size:clamp(5rem,16vw,9rem);background:linear-gradient(90deg,#C4B5FD,#F0ABFC);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.02em}
+  .nf-hero .hero-title{font-size:clamp(1.5rem,3.2vw,2.1rem);margin:18px 0 12px}
+  .nf-hero .hero-sub{margin-inline:auto}
+  .nf-orbit{position:absolute;top:24%;right:6%;width:130px;height:130px;border-radius:26px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:3rem;color:rgba(255,255,255,.5);animation:floaty 6s ease-in-out infinite;z-index:1}
+  @media(max-width:900px){.nf-orbit{display:none}}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <section class="hero nf-hero">
+    <div class="floating-shape s1"></div>
+    <div class="floating-shape s2"></div>
+    <div class="floating-shape s3"></div>
+    <div class="nf-orbit" aria-hidden="true"><i class="fa-solid fa-compass-drafting"></i></div>
+    <div class="container" style="text-align:center;position:relative;z-index:2">
+      <div class="nf-code" aria-hidden="true">404</div>
+      <h1 class="hero-title">OOPS! THIS PAGE WENT OFF-GRID.</h1>
+      <p class="hero-sub">Looks like this page wasn't found on the SSICE website — it may have been moved, renamed, or it never existed. Don't worry, your career path is still on track. Let's get you back.</p>
+      <div class="hero-actions" style="justify-content:center">
+        <a class="btn btn-light" href="index.html"><i class="fa-solid fa-house"></i> Back to Home</a>
+        <a class="btn btn-outline" style="border-color:rgba(255,255,255,.6);color:#fff" href="courses.html"><i class="fa-solid fa-book-open"></i> Explore Courses</a>
+        <a class="btn btn-ghost" style="background:rgba(255,255,255,.14);color:#fff" href="contact.html"><i class="fa-solid fa-envelope"></i> Contact Us</a>
+      </div>
+      <p class="mt-4" style="font-size:.86rem;color:rgba(255,255,255,.65)"><i class="fa-solid fa-life-ring" style="margin-right:8px"></i>Need help? WhatsApp us at <a href="https://wa.me/917983376963" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">+91 79833 76963</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  if (typeof AOS !== 'undefined') AOS.refreshHard();
+});
+</script>
+</body>
+</html>

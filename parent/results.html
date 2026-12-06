@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Results | SSICE Parent</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.res-sum{flex:1;min-width:120px;background:var(--surface-2);border-radius:12px;padding:12px;text-align:center;border:1px solid var(--border)}
+.res-sum .rs-v{display:block;font-family:var(--font-head);font-weight:800;font-size:1.1rem;margin-bottom:5px}
+.res-sum .rs-l{font-size:.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+</style>
+</head>
+<body data-page="results">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Results</h1>
+          <p>Published exam results of your child — read-only view</p>
+        </div>
+      </div>
+
+      <div class="data-card mb-3">
+        <div class="flex gap-2 wrap" id="childChips" role="group" aria-label="Select child">
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+          <span class="skeleton" style="width:160px;height:38px;border-radius:99px"></span>
+        </div>
+      </div>
+
+      <div id="resultsArea">
+        <div class="data-card"><div class="skeleton" style="height:220px;border-radius:12px"></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/parent.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['parent'], 'login.html');
+  if (!user) return;
+
+  var chipsEl = document.getElementById('childChips');
+  var area = document.getElementById('resultsArea');
+
+  /* ---------- parent + children ---------- */
+  var me = null;
+  try { me = await SSDB.get('parents/' + user.refId); } catch (e) { me = null; }
+  var childIds = (me && me.studentIds) ? Object.keys(me.studentIds) : [];
+
+  function kidsEmpty() {
+    return (me === null)
+      ? SS.empty('fa-user-slash', 'Parent profile not found — contact institute office')
+      : SS.empty('fa-children', 'No children linked — contact institute office');
+  }
+  function fullName(s) { return ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.admissionNo || 'Student'; }
+  function pctTxt(p) { return (Math.round(SS.num(p) * 10) / 10) + '%'; }
+
+  if (!me || !childIds.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  var recs = await Promise.all(childIds.map(function (id) {
+    return SSDB.get('students/' + id).catch(function () { return null; });
+  }));
+  var children = [];
+  childIds.forEach(function (id, i) { if (recs[i]) children.push(Object.assign({ id: id }, recs[i])); });
+  if (!children.length) { chipsEl.innerHTML = ''; area.innerHTML = kidsEmpty(); return; }
+
+  /* published results only (read-only) */
+  var allResults = [];
+  try {
+    allResults = (await SSDB.list('results')).filter(function (r) { return r.published; });
+  } catch (e) { allResults = []; }
+
+  var current = SS.qs('sid');
+  if (!children.some(function (c) { return c.id === current; })) current = children[0].id;
+
+  /* ---------- child selector chips ---------- */
+  function renderChips() {
+    chipsEl.innerHTML = children.map(function (c) {
+      var nm = fullName(c);
+      return `
+        <button type="button" class="chip${c.id === current ? ' active' : ''}" data-sid="${SS.esc(c.id)}" aria-pressed="${c.id === current}">
+          ${SS.photoAvatar(c.photo, nm, 'sm')} ${SS.esc(nm)}
+        </button>`;
+    }).join('');
+  }
+  chipsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sid]');
+    if (!b) return;
+    var sid = b.getAttribute('data-sid');
+    if (sid === current || !children.some(function (c) { return c.id === sid; })) return;
+    selectChild(sid);
+  });
+
+  function childResults(sid) {
+    return allResults.filter(function (r) { return r.studentId === sid; })
+      .sort(function (a, b) { return String(b.declaredAt || b.createdAt || '').localeCompare(String(a.declaredAt || a.createdAt || '')); });
+  }
+
+  function rowHtml(r) {
+    return `
+      <tr>
+        <td><b>${SS.esc(r.examName || '—')}</b><div class="text-muted" style="font-size:.74rem">${SS.esc(r.courseName || '')}</div></td>
+        <td><b>${pctTxt(r.percentage)}</b></td>
+        <td>${SS.gradeBadge(r.grade)}</td>
+        <td>${SS.statusBadge(r.status || '—')}</td>
+        <td class="text-muted">${SS.dateFmt(r.declaredAt || r.createdAt)}</td>
+        <td>
+          <div class="table-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-view="${SS.esc(r.id)}"><i class="fa-solid fa-eye"></i> View</button>
+            <a class="btn btn-outline btn-sm" href="../print/marksheet.html?rid=${encodeURIComponent(r.id)}" target="_blank" rel="noopener" title="Print marksheet"><i class="fa-solid fa-print"></i> Marksheet</a>
+          </div>
+        </td>
+      </tr>`;
+  }
+
+  /* ---------- results list render ---------- */
+  function renderResults() {
+    var s = children.find(function (c) { return c.id === current; });
+    if (!s) { area.innerHTML = kidsEmpty(); return; }
+    var name = fullName(s);
+    var rows = childResults(current);
+
+    if (!rows.length) {
+      area.innerHTML = SS.empty('fa-ranking-star', 'No published results yet for ' + name);
+      return;
+    }
+
+    area.innerHTML = `
+      <div class="data-card">
+        <h3 style="font-size:1.05rem" class="mb-2"><i class="fa-solid fa-ranking-star"></i> Published Results — ${SS.esc(name)}</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Exam</th><th>Percentage</th><th>Grade</th><th>Result</th><th>Declared</th><th>Actions</th></tr></thead>
+            <tbody>${rows.map(rowHtml).join('')}</tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- result detail modal (subjectMarks + totals) ---------- */
+  function viewResult(rid) {
+    var r = allResults.find(function (x) { return x.id === rid && x.studentId === current; });
+    if (!r) { SS.toast('Result not found', 'error'); return; }
+    var s = children.find(function (c) { return c.id === current; });
+
+    var subs = Object.keys(r.subjectMarks || {}).map(function (k) {
+      return Object.assign({ key: k }, r.subjectMarks[k]);
+    }).sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+
+    var ob = 0, mx = 0;
+    subs.forEach(function (x) { ob += SS.num(x.obtained); mx += SS.num(x.max); });
+    if (!subs.length) { ob = SS.num(r.obtainedMarks); mx = SS.num(r.totalMarks); }
+
+    var subRows = subs.map(function (x) {
+      return '<tr><td>' + SS.esc(x.name || x.key) + '</td><td><b>' + SS.num(x.obtained) + '</b></td><td>' + SS.num(x.max) + '</td></tr>';
+    }).join('');
+
+    var body = `
+      <div class="text-muted mb-2" style="font-size:.85rem">
+        ${SS.esc(r.courseName || '—')} · Roll ${SS.esc(r.rollNo || '—')} · Declared ${SS.dateFmt(r.declaredAt || r.createdAt)}
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Subject</th><th>Obtained</th><th>Max</th></tr></thead>
+          <tbody>
+            ${subRows || '<tr><td colspan="3">' + SS.empty('fa-book', 'No subject marks recorded') + '</td></tr>'}
+            ${subs.length ? '<tr><td><b>Total</b></td><td><b>' + SS.num(ob) + '</b></td><td><b>' + SS.num(mx) + '</b></td></tr>' : ''}
+          </tbody>
+        </table>
+      </div>
+      <div class="flex gap-2 wrap" style="margin-top:16px">
+        <div class="res-sum"><span class="rs-v">${pctTxt(r.percentage)}</span><span class="rs-l">Percentage</span></div>
+        <div class="res-sum"><span class="rs-v">${SS.num(r.obtainedMarks)}</span><span class="rs-l">Obtained</span></div>
+        <div class="res-sum"><span class="rs-v">${SS.num(r.totalMarks)}</span><span class="rs-l">Total Marks</span></div>
+        <div class="res-sum"><span class="rs-v">${SS.gradeBadge(r.grade)}</span><span class="rs-l">Grade</span></div>
+        <div class="res-sum"><span class="rs-v">${SS.statusBadge(r.status || '—')}</span><span class="rs-l">Result</span></div>
+      </div>`;
+
+    SS.modal({
+      title: (r.examName || 'Result') + (s ? ' — ' + fullName(s) : ''),
+      size: 'lg',
+      body: body,
+      actions: [
+        {
+          label: 'Print Marksheet', cls: 'btn-primary', icon: 'fa-print',
+          onClick: function () { window.open('../print/marksheet.html?rid=' + encodeURIComponent(r.id), '_blank', 'noopener'); }
+        },
+        { label: 'Close', cls: 'btn-ghost' }
+      ]
+    });
+  }
+
+  area.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-view]');
+    if (b) viewResult(b.getAttribute('data-view'));
+  });
+
+  function selectChild(sid) {
+    current = sid;
+    try { history.replaceState(null, '', location.pathname + '?sid=' + encodeURIComponent(sid)); } catch (e) {}
+    renderChips();
+    renderResults();
+  }
+
+  renderChips();
+  renderResults();
+});
+</script>
+</body>
+</html>

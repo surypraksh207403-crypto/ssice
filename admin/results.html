@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Results | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="results">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Results Publishing</h1>
+          <p>Compute exam results, verify them, then publish to the public website</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+      </div>
+
+      <div class="data-card mb-3">
+        <div class="filter-row" style="align-items:flex-end">
+          <div class="form-group" style="min-width:280px">
+            <label>Examination <span class="required">*</span></label>
+            <select class="select" id="examSelect"><option value="">— Select exam —</option></select>
+          </div>
+          <button class="btn btn-primary" id="computeBtn" type="button"><i class="fa-solid fa-calculator"></i> Compute Results</button>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" id="publishBtn" type="button" hidden><i class="fa-solid fa-bullhorn"></i> Publish Results</button>
+          <button class="btn btn-outline" id="unpublishBtn" type="button" hidden><i class="fa-solid fa-eye-slash"></i> Unpublish</button>
+          <button class="btn btn-outline" id="genMsBtn" type="button" hidden><i class="fa-solid fa-file-lines"></i> Generate Marksheets</button>
+        </div>
+        <p class="form-hint mt-2"><i class="fa-solid fa-circle-info"></i> Only <b>completed</b> or <b>published</b> exams are listed. A student passes only if <b>every</b> subject meets its passing marks. Publishing writes both internal results and the public mirror used by the website's result-verification page.</p>
+      </div>
+
+      <div class="data-card mb-3">
+        <div class="flex between mb-2 wrap gap-2">
+          <h3 style="font-size:1.05rem">Computed Results <span class="table-count" id="compCount"></span></h3>
+          <button class="btn btn-outline btn-sm" id="resCsvBtn" type="button" hidden><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+        <div id="computedWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+      <div class="data-card">
+        <div class="flex between mb-2 wrap gap-2">
+          <h3 style="font-size:1.05rem">Published Results Summary <span class="table-count" id="pubCount"></span></h3>
+        </div>
+        <div id="publishedWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var pad3 = function (n) { return String(n).padStart(3, '0'); };
+
+  var exams = [], courses = [], students = [], results = [], marksheets = [];
+  var stById = {}, courseLabel = {};
+  var computed = [], lastSubs = [];
+
+  /* ---------- helpers ---------- */
+  function cname(id) { return courseLabel[id] || '—'; }
+  function studentName(s) { return s ? ((s.firstName || '') + ' ' + (s.lastName || '')).trim() : ''; }
+  function currentExam() {
+    var id = document.getElementById('examSelect').value;
+    return exams.find(function (e) { return e.id === id; }) || null;
+  }
+
+  /* ---------- load ---------- */
+  async function load() {
+    var res = await Promise.all([
+      SSDB.list('exams'), SSDB.list('courses'), SSDB.list('students'),
+      SSDB.list('results'), SSDB.list('marksheets')
+    ]);
+    exams = res[0]; courses = res[1]; students = res[2]; results = res[3]; marksheets = res[4];
+    stById = {}; students.forEach(function (s) { stById[s.id] = s; });
+    courseLabel = {}; courses.forEach(function (c) { courseLabel[c.id] = (c.code ? c.code + ' · ' : '') + c.name; });
+    renderExamOptions();
+    renderPublished();
+    renderActions();
+  }
+
+  function renderExamOptions() {
+    var sel = document.getElementById('examSelect');
+    var cur = sel.value;
+    var eligible = exams.filter(function (e) { return e.status === 'completed' || e.status === 'published'; })
+      .sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+    sel.innerHTML = '<option value="">— Select exam —</option>' + eligible.map(function (e) {
+      return '<option value="' + SS.esc(e.id) + '">' + SS.esc(e.name) + ' · ' + SS.esc(cname(e.courseId)) + ' (' + SS.esc(e.status) + ')</option>';
+    }).join('');
+    var want = cur || SS.qs('exam');
+    sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === want; }) ? want : '';
+  }
+
+  /* ---------- compute ---------- */
+  async function computeResults() {
+    var exam = currentExam();
+    if (!exam) { SS.toast('Select an examination first', 'warn'); return; }
+    var wrap = document.getElementById('computedWrap');
+    wrap.innerHTML = SS.spinnerWrap('Computing results…');
+    var subs = [], marks = {};
+    try {
+      subs = await SSDB.list('examSubjects/' + exam.id);
+      marks = (await SSDB.get('marks/' + exam.id)) || {};
+    } catch (e) {
+      wrap.innerHTML = SS.empty('fa-circle-exclamation', 'Could not load exam data');
+      return;
+    }
+    if (!subs.length) {
+      computed = []; lastSubs = [];
+      wrap.innerHTML = SS.empty('fa-list-check', 'No subjects configured for this exam — add subjects under Examinations first');
+      renderActions();
+      return;
+    }
+    lastSubs = subs;
+    var sids = Object.keys(marks).filter(function (sid) {
+      return marks[sid] && typeof marks[sid] === 'object' && Object.keys(marks[sid]).length;
+    });
+    computed = sids.map(function (sid) {
+      var sm = {}, obtained = 0, total = 0, allPass = true;
+      subs.forEach(function (sub) {
+        var ob = SS.num(marks[sid][sub.id]);
+        sm[sub.id] = { name: sub.name || 'Subject', obtained: ob, max: SS.num(sub.maxMarks) };
+        obtained += ob;
+        total += SS.num(sub.maxMarks);
+        if (ob < SS.num(sub.passingMarks)) allPass = false;
+      });
+      var percentage = total > 0 ? Math.round((obtained / total) * 1000) / 10 : 0;
+      var st = stById[sid];
+      return {
+        studentId: sid,
+        studentName: studentName(st) || 'Unknown student',
+        fatherName: st ? (st.fatherName || '') : '',
+        rollNo: st ? (st.rollNo || '') : '',
+        registrationNo: st ? (st.registrationNo || '') : '',
+        subjectMarks: sm,
+        totalMarks: total,
+        obtainedMarks: obtained,
+        percentage: percentage,
+        grade: SS.grade(percentage),
+        status: allPass ? 'pass' : 'fail'
+      };
+    }).sort(function (a, b) { return b.obtainedMarks - a.obtainedMarks; });
+
+    if (!computed.length) {
+      wrap.innerHTML = SS.empty('fa-clipboard-question', 'No marks found for this exam — enter marks under Examinations first');
+    } else {
+      renderComputedTable();
+    }
+    renderActions();
+  }
+
+  function subjectPassing(subId) {
+    var s = lastSubs.find(function (x) { return x.id === subId; });
+    return s ? SS.num(s.passingMarks) : 0;
+  }
+
+  function renderComputedTable() {
+    var wrap = document.getElementById('computedWrap');
+    document.getElementById('compCount').textContent = '· ' + computed.length + ' student(s)';
+    var head = '<th>Student</th><th>Roll No</th><th>Subjects</th><th>Total</th><th>%</th><th>Grade</th><th>Result</th>';
+    wrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr>' + head + '</tr></thead><tbody>' +
+      computed.map(function (r) {
+        var chips = Object.keys(r.subjectMarks).map(function (subId) {
+          var sm = r.subjectMarks[subId];
+          var pass = sm.obtained >= subjectPassing(subId);
+          return '<span class="badge ' + (pass ? 'badge-success' : 'badge-danger') + '" title="' + SS.esc(sm.name) + '">' + sm.obtained + '/' + sm.max + '</span> ';
+        }).join('');
+        var st = stById[r.studentId];
+        return '<tr>' +
+          '<td><div class="flex gap-2" style="align-items:center">' + SS.photoAvatar(st ? st.photo : '', r.studentName) + '<div><b>' + SS.esc(r.studentName) + '</b></div></div></td>' +
+          '<td>' + SS.esc(r.rollNo || '—') + '</td>' +
+          '<td>' + chips + '</td>' +
+          '<td>' + r.obtainedMarks + ' / ' + r.totalMarks + '</td>' +
+          '<td><b>' + r.percentage + '%</b></td>' +
+          '<td>' + SS.gradeBadge(r.grade) + '</td>' +
+          '<td>' + SS.statusBadge(r.status) + '</td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- publish / unpublish ---------- */
+  async function publishResults() {
+    var exam = currentExam();
+    if (!exam || !computed.length) { SS.toast('Compute results first', 'warn'); return; }
+    if (exam.status === 'published') { SS.toast('Results for this exam are already published', 'info'); return; }
+    var passN = computed.filter(function (r) { return r.status === 'pass'; }).length;
+    var failN = computed.length - passN;
+    var ok = await SS.confirm('Publish results for ' + computed.length + ' student(s) of “' + exam.name + '”? (' + passN + ' pass · ' + failN + ' fail) They will become publicly verifiable on the website immediately.', 'Publish Results');
+    if (!ok) return;
+    try {
+      var declaredAt = new Date().toISOString();
+      for (var i = 0; i < computed.length; i++) {
+        var r = computed[i];
+        var rid = 'res_' + exam.id + '_' + r.studentId;
+        var base = {
+          examId: exam.id, examName: exam.name || '',
+          studentName: r.studentName, fatherName: r.fatherName,
+          rollNo: r.rollNo, registrationNo: r.registrationNo,
+          courseId: exam.courseId || '', courseName: cname(exam.courseId),
+          subjectMarks: r.subjectMarks, totalMarks: r.totalMarks, obtainedMarks: r.obtainedMarks,
+          percentage: r.percentage, grade: r.grade, status: r.status,
+          declaredAt: declaredAt, published: true
+        };
+        var internal = Object.assign({}, base, { studentId: r.studentId });
+        await SSDB.set('results/' + rid, internal);
+        await SSDB.set('publicResults/' + rid, base);
+      }
+      await SSDB.update('exams/' + exam.id, { status: 'published' });
+      SS.toast('Results published for ' + computed.length + ' student(s)', 'success');
+      SS.audit(user, 'publish results', exam.name + ' · ' + computed.length + ' students (' + passN + ' pass, ' + failN + ' fail)');
+      await load();
+    } catch (e) {
+      SS.toast('Could not publish results: ' + (e.message || e), 'error');
+    }
+  }
+
+  async function unpublishResults() {
+    var exam = currentExam();
+    if (!exam) return;
+    var ok = await SS.confirm('Unpublish results for “' + exam.name + '”? They will be removed from the public website (internal records are kept).', 'Unpublish Results');
+    if (!ok) return;
+    try {
+      var pubs = await SSDB.list('publicResults');
+      var mine = pubs.filter(function (p) { return p.examId === exam.id; });
+      for (var i = 0; i < mine.length; i++) {
+        await SSDB.remove('publicResults/' + mine[i].id);
+      }
+      await SSDB.update('exams/' + exam.id, { status: 'completed' });
+      SS.toast('Results unpublished — public mirror removed', 'success');
+      SS.audit(user, 'unpublish results', exam.name + ' · ' + mine.length + ' records removed from publicResults');
+      await load();
+    } catch (e) {
+      SS.toast('Could not unpublish results: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- marksheets ---------- */
+  async function generateMarksheets() {
+    var exam = currentExam();
+    if (!exam) { SS.toast('Select an examination first', 'warn'); return; }
+    var published = results.filter(function (r) { return r.examId === exam.id && r.published; });
+    if (!published.length) { SS.toast('No published results found for this exam', 'warn'); return; }
+    var existing = {};
+    marksheets.forEach(function (ms) { if (ms.examId === exam.id) existing[ms.studentId] = true; });
+    var missing = published.filter(function (r) { return !existing[r.studentId]; });
+    if (!missing.length) { SS.toast('All marksheets already generated for this exam', 'info'); return; }
+    try {
+      for (var i = 0; i < missing.length; i++) {
+        var r = missing[i];
+        await SSDB.inc('counters/marksheets', 1);
+        var cnt = Math.max(1, Math.round(SS.num(await SSDB.get('counters/marksheets'))));
+        await SSDB.push('marksheets', {
+          marksheetNo: 'MS-2025-' + pad3(cnt),
+          studentId: r.studentId, examId: exam.id,
+          studentName: r.studentName, fatherName: r.fatherName,
+          courseId: r.courseId || exam.courseId || '', courseName: r.courseName || cname(exam.courseId),
+          issueDate: SS.today(), createdAt: new Date().toISOString()
+        });
+      }
+      SS.toast('Generated ' + missing.length + ' marksheet(s)', 'success');
+      SS.audit(user, 'generate marksheets', exam.name + ' · ' + missing.length + ' created');
+      await load();
+    } catch (e) {
+      SS.toast('Could not generate marksheets: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- published summary ---------- */
+  function renderPublished() {
+    var wrap = document.getElementById('publishedWrap');
+    var pub = results.filter(function (r) { return r.published; })
+      .sort(function (a, b) { return (b.declaredAt || '').localeCompare(a.declaredAt || ''); });
+    var examCount = {};
+    pub.forEach(function (r) { if (r.examId) examCount[r.examId] = true; });
+    document.getElementById('pubCount').textContent = '· ' + pub.length + ' result(s) across ' + Object.keys(examCount).length + ' exam(s)';
+    if (!pub.length) {
+      wrap.innerHTML = SS.empty('fa-ranking-star', 'No results published yet — compute an exam above and click “Publish Results”');
+      return;
+    }
+    wrap.innerHTML = '<div class="table-wrap" style="max-height:420px"><table class="data-table"><thead><tr>' +
+      '<th>Exam</th><th>Student</th><th>Father</th><th>Obtained</th><th>%</th><th>Grade</th><th>Result</th><th>Declared</th><th>Marksheet</th>' +
+      '</tr></thead><tbody>' + pub.map(function (r) {
+        return '<tr>' +
+          '<td>' + SS.esc(r.examName || '—') + '</td>' +
+          '<td><b>' + SS.esc(r.studentName || '—') + '</b></td>' +
+          '<td>' + SS.esc(r.fatherName || '—') + '</td>' +
+          '<td>' + SS.num(r.obtainedMarks) + ' / ' + SS.num(r.totalMarks) + '</td>' +
+          '<td><b>' + SS.num(r.percentage) + '%</b></td>' +
+          '<td>' + SS.gradeBadge(r.grade) + '</td>' +
+          '<td>' + SS.statusBadge(r.status) + '</td>' +
+          '<td class="text-muted">' + SS.dateFmt(r.declaredAt) + '</td>' +
+          '<td><a class="btn btn-ghost btn-sm" href="../print/marksheet.html?rid=' + encodeURIComponent(r.id) + '" target="_blank" rel="noopener" title="Print marksheet" aria-label="Print marksheet for ' + SS.esc(r.studentName || '') + '"><i class="fa-solid fa-print"></i></a></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- action visibility ---------- */
+  function renderActions() {
+    var exam = currentExam();
+    document.getElementById('publishBtn').hidden = !(exam && computed.length && exam.status !== 'published');
+    document.getElementById('unpublishBtn').hidden = !(exam && exam.status === 'published');
+    document.getElementById('genMsBtn').hidden = !(exam && exam.status === 'published');
+    document.getElementById('resCsvBtn').hidden = !computed.length;
+  }
+
+  /* ---------- CSV export ---------- */
+  function exportComputedCsv() {
+    if (!computed.length) { SS.toast('Compute results first', 'warn'); return; }
+    var exam = currentExam();
+    var headers = [
+      { key: 'student', label: 'Student' },
+      { key: 'roll', label: 'Roll No' },
+      { key: 'reg', label: 'Registration No' }
+    ];
+    lastSubs.forEach(function (s) {
+      headers.push({ key: 's_' + s.id, label: (s.name || 'Subject') + ' (/' + SS.num(s.maxMarks) + ')', fmt: function (r) { return r.subjectMarks[s.id] ? SS.num(r.subjectMarks[s.id].obtained) : 0; } });
+    });
+    headers.push(
+      { key: 'total', label: 'Total Marks', fmt: function (r) { return SS.num(r.totalMarks); } },
+      { key: 'obtained', label: 'Obtained', fmt: function (r) { return SS.num(r.obtainedMarks); } },
+      { key: 'pct', label: 'Percentage', fmt: function (r) { return SS.num(r.percentage); } },
+      { key: 'grade', label: 'Grade' },
+      { key: 'status', label: 'Result' }
+    );
+    var rows = computed.map(function (r) {
+      var o = { student: r.studentName, roll: r.rollNo, reg: r.registrationNo, total: r.totalMarks, obtained: r.obtainedMarks, pct: r.percentage, grade: r.grade, status: r.status };
+      Object.keys(r.subjectMarks).forEach(function (sid) { o['s_' + sid] = r.subjectMarks[sid].obtained; });
+      return o;
+    });
+    SS.download('ssice-results-' + ((exam && exam.name) || 'exam').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv', SS.toCSV(headers, rows));
+    SS.toast('Computed results exported', 'success');
+  }
+
+  /* ---------- events ---------- */
+  document.getElementById('examSelect').addEventListener('change', function () {
+    computed = []; lastSubs = [];
+    document.getElementById('computedWrap').innerHTML = SS.empty('fa-calculator', 'Select an exam and click “Compute Results”');
+    document.getElementById('compCount').textContent = '';
+    renderActions();
+  });
+
+  document.getElementById('computeBtn').addEventListener('click', computeResults);
+  document.getElementById('publishBtn').addEventListener('click', publishResults);
+  document.getElementById('unpublishBtn').addEventListener('click', unpublishResults);
+  document.getElementById('genMsBtn').addEventListener('click', generateMarksheets);
+  document.getElementById('resCsvBtn').addEventListener('click', exportComputedCsv);
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    load().then(function () { SS.toast('Data refreshed', 'info'); });
+  });
+
+  document.getElementById('computedWrap').innerHTML = SS.skeletonRows(5, 7);
+  load().catch(function (e) { SS.toast('Failed to load results data: ' + (e.message || e), 'error'); });
+});
+</script>
+</body>
+</html>

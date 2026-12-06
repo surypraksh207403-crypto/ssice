@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports &amp; Analytics | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="reports">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Reports &amp; Analytics</h1>
+          <p>Institute-wide statistics, fee &amp; attendance reports, audit trail</p>
+        </div>
+      </div>
+
+      <div class="tabs" id="reportTabs" role="tablist">
+        <button class="tab active" data-tab="overview" role="tab"><i class="fa-solid fa-chart-pie"></i> Overview</button>
+        <button class="tab" data-tab="fees" role="tab"><i class="fa-solid fa-indian-rupee-sign"></i> Fees Report</button>
+        <button class="tab" data-tab="attendance" role="tab"><i class="fa-solid fa-calendar-check"></i> Attendance Report</button>
+        <button class="tab" data-tab="results" role="tab"><i class="fa-solid fa-ranking-star"></i> Results Report</button>
+        <button class="tab" data-tab="audit" role="tab"><i class="fa-solid fa-clipboard-list"></i> Audit Logs</button>
+      </div>
+
+      <!-- ═══ OVERVIEW ═══ -->
+      <section id="tab-overview">
+        <div class="report-kpis">
+          <div class="stat-card">
+            <span class="stat-icon soft"><i class="fa-solid fa-user-graduate"></i></span>
+            <div><div class="stat-value"><span class="counter" id="kStudents" data-count="0">0</span></div><div class="stat-label">Total Students</div></div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span>
+            <div><div class="stat-value"><span class="counter" id="kActive" data-count="0">0</span></div><div class="stat-label">Active Students</div></div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon soft" style="background:rgba(14,159,159,.12);color:var(--info)"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+            <div><div class="stat-value" id="kCollected">₹0</div><div class="stat-label">Fees Collected</div></div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-hourglass-half"></i></span>
+            <div><div class="stat-value" id="kPending">₹0</div><div class="stat-label">Pending Fees</div></div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="data-card">
+            <h3 style="font-size:1.05rem" class="mb-2">Admissions per Month <span class="text-muted" style="font-weight:500;font-size:.78rem">(last 6 months)</span></h3>
+            <div class="chart-box"><canvas id="chartAdm" aria-label="Admissions per month chart"></canvas></div>
+          </div>
+          <div class="data-card">
+            <h3 style="font-size:1.05rem" class="mb-2">Fees Collected per Month</h3>
+            <div class="chart-box"><canvas id="chartFees" aria-label="Fees collected per month chart"></canvas></div>
+          </div>
+        </div>
+        <div class="data-card">
+          <h3 style="font-size:1.05rem" class="mb-2">Students by Course</h3>
+          <div class="chart-box-sm"><canvas id="chartCourses" aria-label="Students by course chart"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ═══ FEES REPORT ═══ -->
+      <section id="tab-fees" hidden>
+        <div class="data-card">
+          <div class="filter-row mb-3">
+            <div class="form-group">
+              <label for="feeFrom">From Month</label>
+              <input type="month" class="input" id="feeFrom">
+            </div>
+            <div class="form-group">
+              <label for="feeTo">To Month</label>
+              <input type="month" class="input" id="feeTo">
+            </div>
+            <button class="btn btn-primary" id="feeGen"><i class="fa-solid fa-gears"></i> Generate</button>
+            <button class="btn btn-ghost" id="feeCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div id="feeSummary" class="flex gap-2 wrap mb-2"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Receipt No</th><th>Date</th><th>Student</th><th>Mode</th><th>Transaction ID</th><th>Collected By</th><th>Amount</th></tr></thead>
+              <tbody id="feeBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ ATTENDANCE REPORT ═══ -->
+      <section id="tab-attendance" hidden>
+        <div class="data-card">
+          <div class="filter-row mb-3">
+            <div class="form-group">
+              <label for="attBatch">Batch</label>
+              <select class="select" id="attBatch"><option value="">All Batches</option></select>
+            </div>
+            <div class="form-group">
+              <label for="attMonth">Month</label>
+              <input type="month" class="input" id="attMonth">
+            </div>
+            <button class="btn btn-primary" id="attGen"><i class="fa-solid fa-gears"></i> Generate</button>
+            <button class="btn btn-ghost" id="attCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div id="attSummary" class="flex gap-2 wrap mb-2"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Student</th><th>Admission No</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Attendance %</th></tr></thead>
+              <tbody id="attBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ RESULTS REPORT ═══ -->
+      <section id="tab-results" hidden>
+        <div class="data-card">
+          <div class="filter-row mb-3">
+            <div class="form-group" style="min-width:260px">
+              <label for="resExam">Exam</label>
+              <select class="select" id="resExam"><option value="">— Select exam —</option></select>
+            </div>
+            <button class="btn btn-primary" id="resGen"><i class="fa-solid fa-gears"></i> Generate</button>
+            <button class="btn btn-ghost" id="resCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div id="resSummary"></div>
+          <div id="resTableWrap">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Roll No</th><th>Student</th><th>Percentage</th><th>Grade</th><th>Status</th></tr></thead>
+                <tbody id="resBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ AUDIT LOGS ═══ -->
+      <section id="tab-audit" hidden>
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem">Audit Logs <span class="text-muted" style="font-weight:500;font-size:.78rem">(latest 100)</span></h3>
+            <button class="btn btn-ghost btn-sm" id="auditRefresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Actor</th><th>Role</th><th>Action</th><th>Detail</th><th>Time</th></tr></thead>
+              <tbody id="auditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var css = getComputedStyle(document.documentElement);
+  var C = {
+    primary: css.getPropertyValue('--primary').trim() || '#6C3BFF',
+    accent: css.getPropertyValue('--accent').trim() || '#A855F7',
+    success: css.getPropertyValue('--success').trim() || '#16A34A',
+    warn: css.getPropertyValue('--warn').trim() || '#D97706',
+    info: css.getPropertyValue('--info').trim() || '#0E9F9F'
+  };
+
+  var students = [], courses = [], batches = [], admissions = [], feePayments = [], fees = [], exams = [];
+  var auditLoaded = false;
+  var feeRows = [], attRows = [], resRows = [];
+
+  function courseName(id) {
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code || c.name) : '—';
+  }
+  function batchName(id) {
+    var b = batches.find(function (x) { return x.id === id; });
+    return b ? b.name : '—';
+  }
+  function last6Months() {
+    var out = [];
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(); d.setMonth(d.getMonth() - i);
+      out.push(SS.monthKey(d));
+    }
+    return out;
+  }
+  async function ensureCore() {
+    if (students.length || courses.length || batches.length) return;
+    var res = await Promise.all([SSDB.list('students'), SSDB.list('courses'), SSDB.list('batches')]);
+    students = res[0]; courses = res[1]; batches = res[2];
+  }
+
+  function pctBadge(p) {
+    if (p >= 75) return '<span class="badge badge-success">' + p + '%</span>';
+    if (p >= 50) return '<span class="badge badge-warn">' + p + '%</span>';
+    return '<span class="badge badge-danger">' + p + '%</span>';
+  }
+
+  /* ================= OVERVIEW ================= */
+  async function loadOverview() {
+    try {
+      var res = await Promise.all([
+        SSDB.list('students'), SSDB.list('courses'), SSDB.list('batches'),
+        SSDB.list('admissions'), SSDB.list('feePayments'), SSDB.list('fees'), SSDB.list('exams')
+      ]);
+      students = res[0]; courses = res[1]; batches = res[2];
+      admissions = res[3]; feePayments = res[4]; fees = res[5]; exams = res[6];
+    } catch (e) {
+      SS.toast('Failed to load report data: ' + e.message, 'error');
+      return;
+    }
+
+    var active = students.filter(function (s) { return s.status === 'active'; }).length;
+    var collected = feePayments.reduce(function (t, p) { return t + SS.num(p.amount); }, 0);
+    var totalDue = fees.reduce(function (t, f) { return t + SS.num(f.totalFees); }, 0);
+
+    document.getElementById('kStudents').setAttribute('data-count', students.length);
+    document.getElementById('kActive').setAttribute('data-count', active);
+    document.getElementById('kCollected').textContent = SS.money(collected);
+    document.getElementById('kPending').textContent = SS.money(Math.max(totalDue - collected, 0));
+    SS.animateCounters(document.getElementById('tab-overview'));
+
+    /* month buckets */
+    var months = last6Months();
+    var admCounts = months.map(function () { return 0; });
+    var feeSums = months.map(function () { return 0; });
+    admissions.forEach(function (a) {
+      if (a.status === 'rejected') return;
+      var idx = months.indexOf(SS.monthKey(a.createdAt || ''));
+      if (idx >= 0) admCounts[idx]++;
+    });
+    feePayments.forEach(function (p) {
+      var idx = months.indexOf(SS.monthKey(p.date || p.createdAt || ''));
+      if (idx >= 0) feeSums[idx] += SS.num(p.amount);
+    });
+
+    if (typeof Chart !== 'undefined') {
+      Chart.defaults.font.family = 'Inter, sans-serif';
+      new Chart(document.getElementById('chartAdm'), {
+        type: 'bar',
+        data: {
+          labels: months.map(SS.monthFmt),
+          datasets: [{ label: 'Admissions', data: admCounts, backgroundColor: C.primary, borderRadius: 8, maxBarThickness: 30 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+      new Chart(document.getElementById('chartFees'), {
+        type: 'line',
+        data: {
+          labels: months.map(SS.monthFmt),
+          datasets: [{
+            label: 'Collected (₹)', data: feeSums,
+            borderColor: C.accent, backgroundColor: 'rgba(168,85,247,.15)',
+            fill: true, tension: .4, pointRadius: 3
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+      var byCourse = {};
+      students.forEach(function (s) {
+        var k = courseName(s.courseId);
+        byCourse[k] = (byCourse[k] || 0) + 1;
+      });
+      var keys = Object.keys(byCourse);
+      new Chart(document.getElementById('chartCourses'), {
+        type: 'doughnut',
+        data: {
+          labels: keys,
+          datasets: [{
+            data: keys.map(function (k) { return byCourse[k]; }),
+            backgroundColor: [C.primary, C.accent, C.success, C.warn, C.info, '#8B5CF6', '#F472B6', '#FBBF24', '#34D399'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } },
+          cutout: '62%'
+        }
+      });
+    }
+  }
+
+  /* ================= FEES REPORT ================= */
+  function initFeeInputs() {
+    var d = new Date();
+    document.getElementById('feeTo').value = SS.monthKey(d);
+    d.setMonth(d.getMonth() - 5);
+    document.getElementById('feeFrom').value = SS.monthKey(d);
+  }
+
+  async function genFees() {
+    await ensureCore();
+    var from = document.getElementById('feeFrom').value || '0000-00';
+    var to = document.getElementById('feeTo').value || '9999-99';
+    if (from > to) { SS.toast('"From" month must be before "To" month', 'warn'); return; }
+    var body = document.getElementById('feeBody');
+    body.innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(5, 7) + '</td></tr>';
+    try {
+      var payments = await SSDB.list('feePayments');
+      feeRows = payments.filter(function (p) {
+        var mk = SS.monthKey(p.date || p.createdAt || '');
+        return mk >= from && mk <= to;
+      }).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+      renderFees();
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-triangle-exclamation', e.message) + '</td></tr>';
+    }
+  }
+
+  function renderFees() {
+    var body = document.getElementById('feeBody');
+    var total = feeRows.reduce(function (t, p) { return t + SS.num(p.amount); }, 0);
+    document.getElementById('feeSummary').innerHTML =
+      '<span class="badge badge-info">' + feeRows.length + ' payment(s)</span>' +
+      '<span class="badge badge-success">Total collected: ' + SS.money(total) + '</span>';
+    if (!feeRows.length) {
+      body.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-indian-rupee-sign', 'No payments in the selected range') + '</td></tr>';
+      return;
+    }
+    body.innerHTML = feeRows.map(function (p) {
+      var s = students.find(function (x) { return x.id === p.studentId; });
+      var sName = p.studentName || (s ? s.firstName + ' ' + s.lastName : '—');
+      return '<tr>' +
+        '<td><b>' + SS.esc(p.receiptNo || '—') + '</b></td>' +
+        '<td class="text-muted">' + SS.dateFmt(p.date || p.createdAt) + '</td>' +
+        '<td>' + SS.esc(sName) + '</td>' +
+        '<td>' + SS.statusBadge(p.mode || '') + '</td>' +
+        '<td class="text-muted">' + SS.esc(p.transactionId || '—') + '</td>' +
+        '<td class="text-muted">' + SS.esc(p.collectedBy || '—') + '</td>' +
+        '<td style="font-weight:800;color:var(--success)">' + SS.money(p.amount) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  /* ================= ATTENDANCE REPORT ================= */
+  function initAttInputs() {
+    var sel = document.getElementById('attBatch');
+    batches.forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.id;
+      o.textContent = b.name;
+      sel.appendChild(o);
+    });
+    document.getElementById('attMonth').value = SS.monthKey(new Date());
+  }
+
+  async function genAttendance() {
+    await ensureCore();
+    var batchId = document.getElementById('attBatch').value;
+    var mk = document.getElementById('attMonth').value || SS.monthKey(new Date());
+    var body = document.getElementById('attBody');
+    var studs = students.filter(function (s) { return !batchId || s.batchId === batchId; });
+    if (!studs.length) {
+      body.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-user-graduate', 'No students in this batch') + '</td></tr>';
+      document.getElementById('attSummary').innerHTML = '';
+      return;
+    }
+    body.innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(5, 7) + '</td></tr>';
+    attRows = [];
+    try {
+      for (var i = 0; i < studs.length; i++) {
+        var s = studs[i];
+        var recs = (await SSDB.get('attendance/' + s.id)) || {};
+        var p = 0, a = 0, l = 0, lv = 0;
+        Object.keys(recs).forEach(function (d) {
+          if (d.slice(0, 7) !== mk) return;
+          var st = recs[d] && recs[d].status;
+          if (st === 'present') p++;
+          else if (st === 'absent') a++;
+          else if (st === 'late') l++;
+          else if (st === 'leave') lv++;
+        });
+        var marked = p + a + l + lv;
+        attRows.push({
+          name: s.firstName + ' ' + s.lastName,
+          adm: s.admissionNo || '',
+          p: p, a: a, l: l, lv: lv,
+          marked: marked,
+          pct: marked ? Math.round((p + l) / marked * 100) : -1
+        });
+      }
+      renderAttendance();
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-triangle-exclamation', e.message) + '</td></tr>';
+    }
+  }
+
+  function renderAttendance() {
+    var body = document.getElementById('attBody');
+    var valid = attRows.filter(function (r) { return r.marked > 0; });
+    var avg = valid.length ? Math.round(valid.reduce(function (t, r) { return t + r.pct; }, 0) / valid.length) : 0;
+    document.getElementById('attSummary').innerHTML =
+      '<span class="badge badge-info">' + attRows.length + ' student(s)</span>' +
+      '<span class="badge badge-primary">Class average: ' + avg + '%</span>' +
+      '<span class="badge badge-muted">Month: ' + SS.monthFmt(document.getElementById('attMonth').value) + '</span>';
+    if (!attRows.length) {
+      body.innerHTML = '<tr><td colspan="7">' + SS.empty('fa-calendar-check', 'No students found') + '</td></tr>';
+      return;
+    }
+    body.innerHTML = attRows.map(function (r) {
+      return '<tr>' +
+        '<td><b>' + SS.esc(r.name) + '</b></td>' +
+        '<td class="text-muted">' + SS.esc(r.adm) + '</td>' +
+        '<td class="text-success" style="font-weight:700">' + r.p + '</td>' +
+        '<td class="text-danger" style="font-weight:700">' + r.a + '</td>' +
+        '<td class="text-warn" style="font-weight:700">' + r.l + '</td>' +
+        '<td class="text-muted" style="font-weight:700">' + r.lv + '</td>' +
+        '<td>' + (r.pct < 0 ? '<span class="badge badge-muted">NO DATA</span>' : pctBadge(r.pct)) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  /* ================= RESULTS REPORT ================= */
+  function initResInputs() {
+    var sel = document.getElementById('resExam');
+    exams.forEach(function (e2) {
+      var o = document.createElement('option');
+      o.value = e2.id;
+      o.textContent = e2.name + (e2.date ? ' — ' + SS.dateFmt(e2.date) : '');
+      sel.appendChild(o);
+    });
+  }
+
+  async function genResults() {
+    await ensureCore();
+    var examId = document.getElementById('resExam').value;
+    if (!examId) { SS.toast('Select an exam first', 'warn'); return; }
+    var body = document.getElementById('resBody');
+    body.innerHTML = '<tr><td colspan="5">' + SS.skeletonRows(5, 5) + '</td></tr>';
+    document.getElementById('resSummary').innerHTML = '';
+    try {
+      var all = await SSDB.list('results');
+      resRows = all.filter(function (r) { return r.examId === examId && r.published; })
+        .sort(function (a, b) { return SS.num(b.percentage) - SS.num(a.percentage); });
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="5">' + SS.empty('fa-triangle-exclamation', e.message) + '</td></tr>';
+      return;
+    }
+    if (!resRows.length) {
+      body.innerHTML = '<tr><td colspan="5">' + SS.empty('fa-ranking-star', 'No published results for this exam yet') + '</td></tr>';
+      return;
+    }
+    var pass = resRows.filter(function (r) { return r.status === 'pass'; }).length;
+    var fail = resRows.length - pass;
+    var avg = Math.round(resRows.reduce(function (t, r) { return t + SS.num(r.percentage); }, 0) / resRows.length);
+    var topper = resRows[0];
+    document.getElementById('resSummary').innerHTML =
+      '<div class="report-kpis">' +
+        '<div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value">' + pass + '</div><div class="stat-label">Passed</div></div></div>' +
+        '<div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i></span><div><div class="stat-value">' + fail + '</div><div class="stat-label">Failed</div></div></div>' +
+        '<div class="stat-card"><span class="stat-icon soft" style="background:rgba(14,159,159,.12);color:var(--info)"><i class="fa-solid fa-percent"></i></span><div><div class="stat-value">' + avg + '%</div><div class="stat-label">Average</div></div></div>' +
+        '<div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-trophy"></i></span><div><div class="stat-value" style="font-size:1.05rem">' + SS.esc(topper.studentName || '—') + '</div><div class="stat-label">Topper · ' + SS.num(topper.percentage) + '%</div></div></div>' +
+      '</div>';
+    body.innerHTML = resRows.map(function (r) {
+      return '<tr>' +
+        '<td>' + SS.esc(r.rollNo || '—') + '</td>' +
+        '<td><b>' + SS.esc(r.studentName || '—') + '</b></td>' +
+        '<td style="font-weight:700">' + SS.num(r.percentage).toFixed(1) + '%' + '</td>' +
+        '<td>' + SS.gradeBadge(r.grade) + '</td>' +
+        '<td>' + SS.statusBadge(r.status) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  /* ================= AUDIT LOGS ================= */
+  async function loadAudit() {
+    auditLoaded = true;
+    var body = document.getElementById('auditBody');
+    body.innerHTML = '<tr><td colspan="5">' + SS.skeletonRows(8, 5) + '</td></tr>';
+    try {
+      var logs = await SSDB.list('auditLogs');
+      var rows = logs.sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); }).slice(0, 100);
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="5">' + SS.empty('fa-clipboard-list', 'No audit logs yet') + '</td></tr>';
+        return;
+      }
+      body.innerHTML = rows.map(function (l) {
+        return '<tr>' +
+          '<td><b>' + SS.esc(l.actor || '—') + '</b></td>' +
+          '<td>' + SS.statusBadge(l.role || '') + '</td>' +
+          '<td><span class="badge badge-primary">' + SS.esc(l.action || '') + '</span></td>' +
+          '<td class="text-muted">' + SS.esc(l.detail || '') + '</td>' +
+          '<td class="text-muted">' + SS.dateTimeFmt(l.at) + '</td>' +
+        '</tr>';
+      }).join('');
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="5">' + SS.empty('fa-triangle-exclamation', e.message) + '</td></tr>';
+    }
+  }
+
+  /* ================= CSV exports ================= */
+  document.getElementById('feeCsv').addEventListener('click', function () {
+    if (!feeRows.length) { SS.toast('Generate the fee report first', 'info'); return; }
+    var csv = SS.toCSV(
+      [
+        { key: 'receiptNo', label: 'Receipt No' },
+        { key: 'date', label: 'Date', fmt: function (r) { return r.date || ''; } },
+        { key: 'studentName', label: 'Student' },
+        { key: 'mode', label: 'Mode' },
+        { key: 'transactionId', label: 'Transaction ID' },
+        { key: 'collectedBy', label: 'Collected By' },
+        { key: 'amount', label: 'Amount (₹)', fmt: function (r) { return SS.num(r.amount); } }
+      ],
+      feeRows
+    );
+    SS.download('ssice-fees-report-' + SS.today() + '.csv', csv);
+    SS.toast('CSV exported', 'success');
+  });
+
+  document.getElementById('attCsv').addEventListener('click', function () {
+    if (!attRows.length) { SS.toast('Generate the attendance report first', 'info'); return; }
+    var csv = SS.toCSV(
+      [
+        { key: 'name', label: 'Student' },
+        { key: 'adm', label: 'Admission No' },
+        { key: 'p', label: 'Present' },
+        { key: 'a', label: 'Absent' },
+        { key: 'l', label: 'Late' },
+        { key: 'lv', label: 'Leave' },
+        { key: 'pct', label: 'Attendance %', fmt: function (r) { return r.pct < 0 ? '' : r.pct; } }
+      ],
+      attRows
+    );
+    SS.download('ssice-attendance-' + document.getElementById('attMonth').value + '.csv', csv);
+    SS.toast('CSV exported', 'success');
+  });
+
+  document.getElementById('resCsv').addEventListener('click', function () {
+    if (!resRows.length) { SS.toast('Generate the results report first', 'info'); return; }
+    var csv = SS.toCSV(
+      [
+        { key: 'rollNo', label: 'Roll No' },
+        { key: 'studentName', label: 'Student' },
+        { key: 'percentage', label: 'Percentage', fmt: function (r) { return SS.num(r.percentage); } },
+        { key: 'grade', label: 'Grade' },
+        { key: 'status', label: 'Status' }
+      ],
+      resRows
+    );
+    SS.download('ssice-results-' + SS.today() + '.csv', csv);
+    SS.toast('CSV exported', 'success');
+  });
+
+  /* ================= tabs + wiring ================= */
+  document.getElementById('reportTabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    this.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('active'); });
+    t.classList.add('active');
+    var id = t.getAttribute('data-tab');
+    ['overview', 'fees', 'attendance', 'results', 'audit'].forEach(function (k) {
+      document.getElementById('tab-' + k).hidden = (k !== id);
+    });
+    if (id === 'audit' && !auditLoaded) loadAudit();
+  });
+
+  document.getElementById('feeGen').addEventListener('click', genFees);
+  document.getElementById('attGen').addEventListener('click', genAttendance);
+  document.getElementById('resGen').addEventListener('click', genResults);
+  document.getElementById('auditRefresh').addEventListener('click', loadAudit);
+
+  initFeeInputs();
+  initResInputs();
+  loadOverview().then(function () {
+    initAttInputs();
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="dashboard">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Institute Overview</h1>
+          <p>Live statistics from the SSICE database</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <a class="btn btn-primary btn-sm" href="students.html"><i class="fa-solid fa-user-plus"></i> New Student</a>
+          <a class="btn btn-ghost btn-sm" href="admissions.html"><i class="fa-solid fa-file-signature"></i> Admissions</a>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-user-graduate"></i></span><div><div class="stat-value"><span class="counter" id="stTotal">0</span></div><div class="stat-label">Total Students</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value"><span class="counter" id="stActive">0</span></div><div class="stat-label">Active Students</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(168,85,247,.14);color:var(--accent)"><i class="fa-solid fa-file-signature"></i></span><div><div class="stat-value"><span class="counter" id="stAdmissions">0</span></div><div class="stat-label">New Admissions</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(14,159,159,.12);color:var(--info)"><i class="fa-solid fa-book-open"></i></span><div><div class="stat-value"><span class="counter" id="stCourses">0</span></div><div class="stat-label">Total Courses</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><div class="stat-value" id="stCollected">₹0</div><div class="stat-label">Fees Collected</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-hourglass-half"></i></span><div><div class="stat-value" id="stPending">₹0</div><div class="stat-label">Pending Fees</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(14,159,159,.12);color:var(--info)"><i class="fa-solid fa-calendar-check"></i></span><div><div class="stat-value"><span class="counter" id="stAttendance">0</span>%</div><div class="stat-label">Today's Attendance</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-ranking-star"></i></span><div><div class="stat-value"><span class="counter" id="stResults">0</span></div><div class="stat-label">Published Results</div></div></div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card">
+          <div class="flex between mb-2"><h3 style="font-size:1.05rem">Admissions &amp; Fee Collection (last 6 months)</h3></div>
+          <div class="chart-box"><canvas id="chartMain" aria-label="Admissions and fee collection chart"></canvas></div>
+        </div>
+        <div class="data-card">
+          <h3 style="font-size:1.05rem" class="mb-2">Students by Course</h3>
+          <div class="chart-box-sm"><canvas id="chartCourses" aria-label="Students per course chart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem">Recent Students</h3>
+            <a class="btn btn-ghost btn-sm" href="students.html">View all</a>
+          </div>
+          <div class="table-wrap" style="max-height:340px">
+            <table class="data-table" id="recentStudents">
+              <thead><tr><th>Student</th><th>Admission No</th><th>Course</th><th>Status</th><th>Joined</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem">Pending Fee Alerts</h3>
+            <a class="btn btn-ghost btn-sm" href="fees.html">Fees</a>
+          </div>
+          <div id="feeAlerts"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:20px">
+        <div class="data-card">
+          <div class="flex between mb-2"><h3 style="font-size:1.05rem">Upcoming Exams</h3><a class="btn btn-ghost btn-sm" href="exams.html">Manage</a></div>
+          <div id="upcomingExams"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div class="data-card">
+          <div class="flex between mb-2"><h3 style="font-size:1.05rem">Recent Notices</h3><a class="btn btn-ghost btn-sm" href="notices.html">All</a></div>
+          <div id="recentNotices"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var css = getComputedStyle(document.documentElement);
+  var C = {
+    primary: css.getPropertyValue('--primary').trim() || '#6C3BFF',
+    accent: css.getPropertyValue('--accent').trim() || '#A855F7',
+    success: css.getPropertyValue('--success').trim() || '#16A34A',
+    warn: css.getPropertyValue('--warn').trim() || '#D97706',
+    muted: css.getPropertyValue('--text-muted').trim() || '#6B6580'
+  };
+
+  var students = [], courses = [], fees = [], payments = [], exams = [], results = [], notices = [], attendance = [];
+
+  function money(n) { return SS.money(n); }
+  function courseName(id) {
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code || c.name) : '—';
+  }
+
+  async function load() {
+    [students, courses, fees, payments, exams, results, notices] = await Promise.all([
+      SSDB.list('students'), SSDB.list('courses'), SSDB.list('fees'),
+      SSDB.list('feePayments'), SSDB.list('exams'), SSDB.list('results'), SSDB.list('notices')
+    ]);
+    try { attendance = await SSDB.list('attendance'); } catch (e) { attendance = []; }
+    render();
+  }
+
+  function render() {
+    var active = students.filter(function (s) { return s.status === 'active'; }).length;
+    var pendingAdm = [];
+    SSDB.list('admissions').then(function (adm) {
+      pendingAdm = adm.filter(function (a) { return a.status === 'pending'; }).length;
+    });
+
+    document.getElementById('stTotal').setAttribute('data-count', students.length);
+    document.getElementById('stActive').setAttribute('data-count', active);
+    document.getElementById('stCourses').setAttribute('data-count', courses.length);
+    document.getElementById('stResults').setAttribute('data-count', results.filter(function (r) { return r.published; }).length);
+    SS.animateCounters(document.getElementById('statsGrid'));
+    SSDB.list('admissions').then(function (adm) {
+      document.getElementById('stAdmissions').setAttribute('data-count', adm.filter(function (a) { return a.status !== 'rejected'; }).length);
+      SS.animateCounters(document.getElementById('statsGrid'));
+    });
+
+    /* fees */
+    var collected = payments.reduce(function (t, p) { return t + SS.num(p.amount); }, 0);
+    var totalDue = fees.reduce(function (t, f) { return t + SS.num(f.totalFees); }, 0);
+    document.getElementById('stCollected').textContent = money(collected);
+    document.getElementById('stPending').textContent = money(Math.max(totalDue - collected, 0));
+
+    /* today attendance */
+    var today = SS.today();
+    var presentToday = 0, markedToday = 0;
+    students.forEach(function (s) {
+      SSDB.get('attendance/' + s.id + '/' + today).then(function (rec) {
+        if (rec) {
+          markedToday++;
+          if (rec.status === 'present' || rec.status === 'late') presentToday++;
+          var pct = markedToday ? Math.round(presentToday / markedToday * 100) : 0;
+          document.getElementById('stAttendance').setAttribute('data-count', pct);
+          SS.animateCounters(document.getElementById('statsGrid'));
+        }
+      }).catch(function () {});
+    });
+
+    /* charts */
+    if (typeof Chart !== 'undefined') {
+      var months = [];
+      for (var i = 5; i >= 0; i--) {
+        var d = new Date(); d.setMonth(d.getMonth() - i);
+        months.push(SS.monthKey(d));
+      }
+      var admCounts = months.map(function () { return 0; });
+      var feeSums = months.map(function () { return 0; });
+      SSDB.list('admissions').then(function (adm) {
+        adm.forEach(function (a) {
+          var mk = SS.monthKey(a.createdAt || a.date || '');
+          var idx = months.indexOf(mk);
+          if (idx >= 0 && a.status !== 'rejected') admCounts[idx]++;
+        });
+        payments.forEach(function (p) {
+          var mk = SS.monthKey(p.date || p.createdAt || '');
+          var idx = months.indexOf(mk);
+          if (idx >= 0) feeSums[idx] += SS.num(p.amount);
+        });
+        Chart.defaults.font.family = 'Inter, sans-serif';
+        new Chart(document.getElementById('chartMain'), {
+          data: {
+            labels: months.map(SS.monthFmt),
+            datasets: [
+              { type: 'bar', label: 'Admissions', data: admCounts, backgroundColor: C.primary, borderRadius: 8, maxBarThickness: 26 },
+              { type: 'line', label: 'Fees Collected (₹)', data: feeSums, borderColor: C.accent, backgroundColor: 'rgba(168,85,247,.15)', fill: true, tension: .4, pointRadius: 3 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+      });
+
+      var byCourse = {};
+      students.forEach(function (s) {
+        var k = courseName(s.courseId);
+        byCourse[k] = (byCourse[k] || 0) + 1;
+      });
+      var keys = Object.keys(byCourse);
+      new Chart(document.getElementById('chartCourses'), {
+        type: 'doughnut',
+        data: {
+          labels: keys,
+          datasets: [{
+            data: keys.map(function (k) { return byCourse[k]; }),
+            backgroundColor: [C.primary, C.accent, C.success, C.warn, '#8B5CF6', '#F472B6', C.info, '#FBBF24', '#34D399'],
+            borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } }, cutout: '62%' }
+      });
+    }
+
+    /* recent students */
+    var recent = students.slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }).slice(0, 6);
+    document.querySelector('#recentStudents tbody').innerHTML = recent.length ? recent.map(function (s) {
+      return '<tr>' +
+        '<td><div class="flex gap-2">' + SS.photoAvatar(s.photo, s.firstName + ' ' + s.lastName) + '<div><b>' + SS.esc(s.firstName + ' ' + s.lastName) + '</b><div class="text-muted" style="font-size:.75rem">' + SS.esc(s.phone || '') + '</div></div></div></td>' +
+        '<td>' + SS.esc(s.admissionNo || '') + '</td>' +
+        '<td>' + SS.esc(courseName(s.courseId)) + '</td>' +
+        '<td>' + SS.statusBadge(s.status) + '</td>' +
+        '<td class="text-muted">' + SS.dateFmt(s.admissionDate || s.createdAt) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5">' + SS.empty('fa-user-graduate', 'No students yet') + '</td></tr>';
+
+    /* pending fees alerts */
+    var pendingList = fees.filter(function (f) { return f.status !== 'paid'; })
+      .sort(function (a, b) { return (SS.num(b.totalFees) - SS.num(b.paidAmount)) - (SS.num(a.totalFees) - SS.num(a.paidAmount)); }).slice(0, 6);
+    document.getElementById('feeAlerts').innerHTML = pendingList.length ? pendingList.map(function (f) {
+      var due = SS.num(f.totalFees) - SS.num(f.paidAmount);
+      return '<div class="fee-row"><div><b style="font-size:.9rem">' + SS.esc(f.studentName || '') + '</b>' +
+        '<div class="text-muted" style="font-size:.76rem">' + SS.esc(f.admissionNo || '') + '</div></div>' +
+        '<div style="text-align:right"><span class="text-danger" style="font-weight:800">' + money(due) + '</span>' +
+        '<div><span class="badge ' + (f.status === 'partial' ? 'badge-warn' : 'badge-danger') + '">' + f.status.toUpperCase() + '</span></div></div></div>';
+    }).join('') : SS.empty('fa-circle-check', 'All fees cleared!');
+
+    /* upcoming exams */
+    var upcoming = exams.filter(function (e) { return e.status === 'upcoming'; })
+      .sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }).slice(0, 5);
+    document.getElementById('upcomingExams').innerHTML = upcoming.length ? upcoming.map(function (e) {
+      return '<div class="fee-row"><div><b style="font-size:.9rem">' + SS.esc(e.name) + '</b>' +
+        '<div class="text-muted" style="font-size:.76rem">' + SS.esc(courseName(e.courseId)) + ' · ' + SS.esc(e.type || '') + '</div></div>' +
+        '<span class="badge badge-info">' + SS.dateFmt(e.date) + '</span></div>';
+    }).join('') : SS.empty('fa-calendar-xmark', 'No upcoming exams');
+
+    /* notices */
+    var recentN = notices.sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }).slice(0, 4);
+    document.getElementById('recentNotices').innerHTML = recentN.length ? recentN.map(function (n) {
+      return '<div class="fee-row"><div><b style="font-size:.9rem">' + SS.esc(n.title) + '</b>' +
+        '<div class="text-muted" style="font-size:.76rem">' + SS.dateFmt(n.date || n.createdAt) + ' · ' + SS.esc(n.audience || '') + '</div></div>' +
+        (n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i></span>' : '<span class="badge badge-muted">' + (n.active === false ? 'HIDDEN' : 'ACTIVE') + '</span>') + '</div>';
+    }).join('') : SS.empty('fa-bullhorn', 'No notices');
+  }
+
+  load().catch(function (e) { SS.toast('Failed to load dashboard data: ' + e.message, 'error'); });
+});
+</script>
+</body>
+</html>

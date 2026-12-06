@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Marksheets | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="marksheets">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Marksheets</h1>
+          <p>Official marksheets issued by the institute</p>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="flex between wrap gap-2 mb-2">
+          <h3 style="font-size:1.05rem">Issued Marksheets</h3>
+          <span class="text-muted" style="font-size:.8rem" id="msCount"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="msTable">
+            <thead><tr><th>Marksheet No</th><th>Exam</th><th>Course</th><th>Issued On</th><th>Action</th></tr></thead>
+            <tbody><tr><td colspan="5"><div class="spinner-wrap"><div class="spinner"></div></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  let mss = [], exams = [];
+  try { [mss, exams] = await Promise.all([SSDB.list('marksheets'), SSDB.list('exams')]); } catch (e) { /* empty state below */ }
+
+  const examName = (id) => {
+    const e = exams.find(x => x.id === id);
+    return e ? e.name : (id || '—');
+  };
+
+  const mine = mss
+    .filter(m => m.studentId === user.refId)
+    .sort((a, b) => String(b.issueDate || b.createdAt || '').localeCompare(String(a.issueDate || a.createdAt || '')));
+
+  document.getElementById('msCount').textContent = mine.length + ' marksheet(s)';
+  document.querySelector('#msTable tbody').innerHTML = mine.length ? mine.map(m =>
+    '<tr>' +
+    '<td><b>' + SS.esc(m.marksheetNo || '—') + '</b></td>' +
+    '<td>' + SS.esc(examName(m.examId)) + '</td>' +
+    '<td class="text-muted">' + SS.esc(m.courseName || '—') + '</td>' +
+    '<td class="text-muted">' + (m.issueDate ? SS.dateFmt(m.issueDate) : '—') + '</td>' +
+    '<td><a class="btn btn-primary btn-sm" href="../print/marksheet.html?ms=' + encodeURIComponent(m.id) + '" target="_blank" rel="noopener" aria-label="Print marksheet ' + SS.esc(m.marksheetNo || '') + '"><i class="fa-solid fa-print"></i> Print</a></td>' +
+    '</tr>'
+  ).join('') : '<tr><td colspan="5">' + SS.empty('fa-file-lines', 'No marksheets issued yet — they appear here after results are processed.') + '</td></tr>';
+});
+</script>
+</body>
+</html>

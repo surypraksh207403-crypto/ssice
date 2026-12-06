@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notices | SSICE Institute</title>
+<meta name="description" content="Latest notices and announcements from S.S. Institute of Computer Education (SSICE), Kasganj — admissions, exams, holidays, events and important updates for students and parents.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .notice-card{display:flex;gap:18px;align-items:stretch;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s}
+  .notice-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .notice-card.pinned{border-left-color:var(--primary)}
+  .notice-date{min-width:66px;border-radius:12px;background:var(--grad);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 8px;box-shadow:var(--glow);flex-shrink:0}
+  .notice-date .nd-day{font-family:var(--font-head);font-size:1.35rem;font-weight:800;line-height:1.1}
+  .notice-date .nd-mon{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;opacity:.9}
+  .notice-body{flex:1;min-width:0}
+  .notice-body h3{font-size:1.02rem;margin-bottom:6px}
+  .notice-body p{font-size:.9rem;color:var(--text-muted);white-space:pre-line}
+  .notice-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;align-items:center}
+  .search-wrap{max-width:420px}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <!-- ═══ PAGE HEAD ═══ -->
+  <section class="section" style="padding-top:44px">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1><i class="fa-solid fa-bullhorn text-accent" style="margin-right:12px"></i>Notice Board</h1>
+          <p>Official announcements from SSICE — admissions, exams, holidays, events and important updates.</p>
+        </div>
+        <div class="search-bar search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" class="input" id="noticeSearch" placeholder="Search notices…" aria-label="Search notices">
+        </div>
+      </div>
+
+      <p class="table-count mb-3" id="noticeCount"></p>
+      <div id="noticeList" aria-live="polite">
+        <div class="spinner-wrap"><div class="spinner"></div><span>Loading notices…</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var listEl = document.getElementById('noticeList');
+  var countEl = document.getElementById('noticeCount');
+  var searchEl = document.getElementById('noticeSearch');
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var state = { all: [], q: '' };
+
+  function noticeCard(n) {
+    var d = String(n.date || '').split('-');
+    var day = d[2] || '—';
+    var mon = MONTHS[parseInt(d[1], 10) - 1] || '';
+    var pinned = !!n.pinned;
+    return '<article class="notice-card' + (pinned ? ' pinned' : '') + '">' +
+      '<div class="notice-date" aria-hidden="true"><div class="nd-day">' + SS.esc(day) + '</div><div class="nd-mon">' + SS.esc(mon) + '</div></div>' +
+      '<div class="notice-body">' +
+        '<h3>' + SS.esc(n.title || 'Notice') + '</h3>' +
+        '<p>' + SS.nl2br(n.content || '') + '</p>' +
+        '<div class="notice-meta">' +
+          (pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> Pinned</span>' : '') +
+          '<span class="badge badge-muted"><i class="fa-solid fa-users"></i> Public Notice</span>' +
+          '<span class="text-muted" style="font-size:.78rem">' + SS.dateFmt(n.date) + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function render() {
+    var q = state.q.toLowerCase();
+    var list = state.all.filter(function (n) {
+      if (!q) return true;
+      return (String(n.title || '') + ' ' + String(n.content || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    countEl.textContent = state.all.length
+      ? list.length + ' notice' + (list.length === 1 ? '' : 's') + ' found'
+      : '';
+    if (!state.all.length) {
+      listEl.innerHTML = SS.empty('fa-bullhorn', 'No notices published right now. Please check back later.');
+      return;
+    }
+    if (!list.length) {
+      listEl.innerHTML = SS.empty('fa-magnifying-glass', 'No notices match "' + state.q + '". Try another keyword.');
+      return;
+    }
+    listEl.innerHTML = list.map(noticeCard).join('');
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  }
+
+  try {
+    var notices = await SSDB.list('notices');
+    state.all = notices.filter(function (n) {
+      return n.active !== false && (n.audience === 'public' || n.audience === 'all');
+    }).sort(function (a, b) {
+      if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    });
+    render();
+  } catch (e) {
+    console.error(e);
+    listEl.innerHTML = SS.empty('fa-triangle-exclamation', 'Could not load notices. Please refresh the page.');
+    SS.toast(e.message || 'Failed to load notices', 'error');
+  }
+
+  searchEl.addEventListener('input', SS.debounce(function () {
+    state.q = searchEl.value.trim();
+    render();
+  }, 250));
+});
+</script>
+</body>
+</html>

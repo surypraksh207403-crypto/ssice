@@ -1,0 +1,11 @@
+{
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", "database.rules.json", "FIREBASE-SETUP.md", "README.md", "CONTRACT.md"],
+    "cleanUrls": true,
+    "trailingSlash": false
+  }
+}

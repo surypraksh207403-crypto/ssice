@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Fees | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.fee-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
+@media(max-width:640px){.fee-stats{grid-template-columns:1fr}}
+.fee-box{border-radius:16px;padding:18px;background:var(--surface-2);border:1.5px solid var(--border)}
+.fee-box .fk{font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.fee-box .fv{font-family:var(--font-head);font-weight:800;font-size:1.5rem;margin-top:6px}
+.fee-box.due .fv{color:var(--danger)}
+.fee-box.paid .fv{color:var(--success)}
+</style>
+</head>
+<body data-page="fees">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Fees</h1>
+          <p>Fee account summary and payment history</p>
+        </div>
+      </div>
+
+      <div id="feeArea"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+  const area = document.getElementById('feeArea');
+
+  let fees = [], payments = [], courses = [];
+  try { [fees, payments, courses] = await Promise.all([SSDB.list('fees'), SSDB.list('feePayments'), SSDB.list('courses')]); } catch (e) { /* empty states below */ }
+
+  const myFee = fees.find(f => f.studentId === user.refId) || null;
+  const myPayments = payments
+    .filter(p => p.studentId === user.refId)
+    .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+
+  if (!myFee) {
+    area.innerHTML = '<div class="data-card">' + SS.empty('fa-file-invoice-dollar', 'No fee account found for you yet. Once your admission is processed, your fee account will appear here.') + '</div>';
+    return;
+  }
+
+  /* recompute paid from payment records (denormalized paidAmount may drift) */
+  const paidSum = myPayments.reduce((t, p) => t + SS.num(p.amount), 0);
+  const total = SS.num(myFee.totalFees);
+  const paid = paidSum > 0 ? paidSum : SS.num(myFee.paidAmount);
+  const balance = Math.max(total - paid, 0);
+  const pct = total ? Math.min(100, Math.round(paid / total * 100)) : 0;
+  const course = courses.find(c => c.id === myFee.courseId);
+
+  let html =
+    '<div class="data-card mb-4">' +
+    '<div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem">Fee Account</h3>' +
+    '<div class="flex gap-2 wrap">' + SS.statusBadge(myFee.status) +
+    (myFee.courseName || course ? '<span class="badge badge-info"><i class="fa-solid fa-book"></i> ' + SS.esc(myFee.courseName || (course ? course.name : '')) + '</span>' : '') +
+    '</div></div>' +
+    '<div class="fee-stats">' +
+    '<div class="fee-box"><div class="fk">Total Fees</div><div class="fv">' + SS.money(total) + '</div></div>' +
+    '<div class="fee-box paid"><div class="fk">Paid</div><div class="fv">' + SS.money(paid) + '</div></div>' +
+    '<div class="fee-box due"><div class="fk">Balance Due</div><div class="fv">' + SS.money(balance) + '</div></div>' +
+    '</div>' +
+    '<div class="progress" style="height:12px" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="Fees paid percentage"><div class="progress-bar' + (pct >= 100 ? ' bar-success' : '') + '" style="width:' + pct + '%"></div></div>' +
+    '<p class="form-hint" style="margin-top:8px">' + pct + '% of total fees paid · ' + myPayments.length + ' payment(s) recorded</p>' +
+    (balance > 0 ? '<div class="flex gap-2 wrap" style="margin-top:14px"><span class="badge badge-warn"><i class="fa-solid fa-triangle-exclamation"></i> ' + SS.money(balance) + ' pending — please clear at the office</span></div>' : '<div class="flex gap-2 wrap" style="margin-top:14px"><span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> All fees cleared — thank you!</span></div>') +
+    '</div>';
+
+  html += '<div class="data-card">' +
+    '<div class="flex between mb-2"><h3 style="font-size:1.05rem">Payment History</h3><span class="text-muted" style="font-size:.8rem">' + myPayments.length + ' payment(s)</span></div>' +
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>Receipt No</th><th>Date</th><th>Mode</th><th>Amount</th><th>Remarks</th><th>Receipt</th></tr></thead><tbody>';
+
+  if (myPayments.length) {
+    myPayments.forEach(p => {
+      html += '<tr>' +
+        '<td><b>' + SS.esc(p.receiptNo || '—') + '</b></td>' +
+        '<td class="text-muted">' + SS.dateFmt(p.date || p.createdAt) + '</td>' +
+        '<td>' + SS.statusBadge(p.mode) + '</td>' +
+        '<td><b class="text-success">' + SS.money(p.amount) + '</b></td>' +
+        '<td class="text-muted">' + SS.esc(p.remarks || '—') + '</td>' +
+        '<td><a class="btn btn-ghost btn-sm" href="../print/receipt.html?pid=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener" aria-label="View receipt ' + SS.esc(p.receiptNo || '') + '"><i class="fa-solid fa-receipt"></i> View</a></td>' +
+        '</tr>';
+    });
+  } else {
+    html += '<tr><td colspan="6">' + SS.empty('fa-receipt', 'No payments recorded yet') + '</td></tr>';
+  }
+  html += '</tbody></table></div></div>';
+
+  area.innerHTML = html;
+});
+</script>
+</body>
+</html>

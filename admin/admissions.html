@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admissions | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="admissions">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Online Admission Applications</h1>
+          <p>Review applications from the website and enrol applicants in one click</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="exportBtn"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="kpiRow" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-file-signature"></i></span><div><div class="stat-value" id="kpiTotal">0</div><div class="stat-label">Total Applications</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-hourglass-half"></i></span><div><div class="stat-value" id="kpiPending">0</div><div class="stat-label">Pending</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-circle-check"></i></span><div><div class="stat-value" id="kpiApproved">0</div><div class="stat-label">Approved + Enrolled</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i></span><div><div class="stat-value" id="kpiRejected">0</div><div class="stat-label">Rejected</div></div></div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <div class="search-bar" style="flex:1;max-width:340px;min-width:220px">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input class="input" type="search" id="searchInput" placeholder="Search name, application no, phone…" aria-label="Search applications">
+          </div>
+          <div class="flex gap-2 wrap" id="statusChips" role="group" aria-label="Filter by status">
+            <button class="chip active" data-status="">All</button>
+            <button class="chip" data-status="pending">Pending</button>
+            <button class="chip" data-status="approved">Approved</button>
+            <button class="chip" data-status="rejected">Rejected</button>
+            <button class="chip" data-status="enrolled">Enrolled</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:560px">
+          <table class="data-table" style="min-width:760px">
+            <thead><tr>
+              <th>Application No</th><th>Applicant</th><th>Course</th><th>Applied On</th><th>Status</th>
+              <th style="text-align:right">Actions</th>
+            </tr></thead>
+            <tbody id="admBody"></tbody>
+          </table>
+        </div>
+        <div class="mt-2">
+          <span class="text-muted" style="font-size:.82rem" id="countInfo">Loading…</span>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var NUM_YEAR = '2025';
+  var apps = [], courses = [];
+  var state = { q: '', status: '' };
+
+  /* ---------- helpers ---------- */
+  function courseById(id) { return courses.find(function (c) { return c.id === id; }) || null; }
+  function pad3(n) { return String(n).padStart(3, '0'); }
+
+  /* SS.confirm resolves false before its Yes-handler runs (onClose order) —
+     identical UI via SS.modal, correct promise semantics. */
+  function confirmDlg(message, title) {
+    return new Promise(function (resolve) {
+      var done = false;
+      SS.modal({
+        title: title || 'Please Confirm', size: 'sm',
+        body: '<div style="display:flex;gap:14px;align-items:flex-start">' +
+          '<i class="fa-solid fa-circle-exclamation" style="font-size:1.6rem;color:var(--warn);margin-top:2px"></i>' +
+          '<p style="font-weight:500">' + SS.esc(message) + '</p></div>',
+        actions: [
+          { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { done = true; resolve(false); close(); } },
+          { label: 'Yes, Continue', cls: 'btn-danger', icon: 'fa-check', onClick: function (close) { done = true; resolve(true); close(); } }
+        ],
+        onClose: function () { if (!done) resolve(false); }
+      });
+    });
+  }
+
+  /* Counter increment — firebase inc() returns {committed,snapshot}; demo returns the number. */
+  async function nextSeq(counter) {
+    var v = null;
+    try {
+      var r = await SSDB.inc('counters/' + counter, 1);
+      if (typeof r === 'number') v = r;
+      else if (r && typeof r === 'object') {
+        if (r.snapshot && typeof r.snapshot.val === 'function') v = r.snapshot.val();
+        else if (r.snapshot && typeof r.snapshot.val === 'number') v = r.snapshot.val();
+        else if (r.value !== undefined) v = Number(r.value);
+      }
+    } catch (e) { v = null; }
+    if (v === null || v === undefined || isNaN(Number(v)) || !Number(v)) {
+      v = SS.num(await SSDB.get('counters/' + counter));
+    }
+    return Number(v) || 1;
+  }
+
+  /* ---------- data ---------- */
+  async function load() {
+    var res = await Promise.all([SSDB.list('admissions'), SSDB.list('courses')]);
+    apps = res[0].slice().sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+    courses = res[1];
+    render();
+  }
+
+  function filtered() {
+    var q = state.q;
+    return apps.filter(function (a) {
+      if (state.status && (a.status || '') !== state.status) return false;
+      if (q) {
+        var hay = ((a.name || '') + ' ' + (a.applicationNo || '') + ' ' + (a.phone || '') + ' ' + (a.email || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    document.getElementById('kpiTotal').textContent = String(apps.length);
+    document.getElementById('kpiPending').textContent = String(apps.filter(function (a) { return (a.status || '') === 'pending'; }).length);
+    document.getElementById('kpiApproved').textContent = String(apps.filter(function (a) { return a.status === 'approved' || a.status === 'enrolled'; }).length);
+    document.getElementById('kpiRejected').textContent = String(apps.filter(function (a) { return a.status === 'rejected'; }).length);
+
+    var rows = filtered();
+    document.getElementById('admBody').innerHTML = rows.length ? rows.map(function (a) {
+      var c = courseById(a.courseId);
+      var pending = (a.status || '') === 'pending';
+      return '<tr>' +
+        '<td><b>' + SS.esc(a.applicationNo || '—') + '</b></td>' +
+        '<td><div class="flex gap-2">' + SS.avatar(a.name, 'sm') +
+          '<div><b>' + SS.esc(a.name || '—') + '</b><div class="text-muted" style="font-size:.75rem"><i class="fa-solid fa-phone"></i> ' + SS.esc(a.phone || '—') + '</div></div></div></td>' +
+        '<td>' + SS.esc(c ? (c.code || c.name) : (a.courseId || '—')) + '</td>' +
+        '<td class="text-muted">' + SS.esc(a.createdAt ? SS.dateFmt(a.createdAt) : '—') + '</td>' +
+        '<td>' + SS.statusBadge(a.status || 'pending') + '</td>' +
+        '<td><div class="table-actions" style="justify-content:flex-end">' +
+          '<button class="btn btn-ghost btn-icon" data-act="view" data-id="' + a.id + '" title="View application" aria-label="View application"><i class="fa-solid fa-eye"></i></button>' +
+          (pending ? '<button class="btn btn-ghost btn-icon" data-act="approve" data-id="' + a.id + '" title="Approve &amp; enrol" aria-label="Approve application"><i class="fa-solid fa-user-plus"></i></button>' : '') +
+          (pending ? '<button class="btn btn-danger btn-icon" data-act="reject" data-id="' + a.id + '" title="Reject" aria-label="Reject application"><i class="fa-solid fa-xmark"></i></button>' : '') +
+        '</div></td></tr>';
+    }).join('') : '<tr><td colspan="6">' + SS.empty('fa-file-signature', 'No applications match your filters') + '</td></tr>';
+    document.getElementById('countInfo').textContent = 'Showing ' + rows.length + ' of ' + apps.length + ' applications';
+  }
+
+  /* ---------- view modal ---------- */
+  function openView(id) {
+    var a = apps.find(function (x) { return x.id === id; });
+    if (!a) return;
+    var c = courseById(a.courseId);
+    function dl(k, v) { return '<div class="dl-item"><span class="dl-k">' + k + '</span><span class="dl-v">' + v + '</span></div>'; }
+    var html =
+      '<div class="flex between wrap gap-2 mb-3">' +
+        '<div><h3 style="font-size:1.1rem;margin:0 0 4px">' + SS.esc(a.name || '—') + '</h3>' +
+        '<span class="text-muted" style="font-size:.85rem">' + SS.esc(a.applicationNo || '') + '</span></div>' +
+        SS.statusBadge(a.status || 'pending') +
+      '</div>' +
+      '<div class="detail-list">' +
+        dl('Course Applied', SS.esc(c ? c.name : (a.courseId || '—'))) +
+        dl('Applied On', SS.esc(a.createdAt ? SS.dateTimeFmt(a.createdAt) : '—')) +
+        dl('Father\u2019s Name', SS.esc(a.fatherName || '—')) +
+        dl('Date of Birth', SS.esc(a.dob ? SS.dateFmt(a.dob) : '—')) +
+        dl('Gender', SS.esc(a.gender || '—')) +
+        dl('Phone', SS.esc(a.phone || '—')) +
+        dl('Email', SS.esc(a.email || '—')) +
+        dl('Address', SS.esc(a.address || '—')) +
+      '</div>' +
+      (a.message ? '<div class="mt-3" style="border-top:1.5px dashed var(--border);padding-top:12px"><h4 style="font-size:.95rem;margin-bottom:6px"><i class="fa-solid fa-comment-dots"></i> Applicant Message</h4><p style="font-size:.9rem;color:var(--text-muted)">' + SS.nl2br(a.message) + '</p></div>' : '');
+    SS.modal({ title: 'Application Details', size: 'lg', body: html, actions: [{ label: 'Close', cls: 'btn-ghost' }] });
+  }
+
+  /* ---------- approve → enrol ---------- */
+  function openApprove(id) {
+    var a = apps.find(function (x) { return x.id === id; });
+    if (!a) return;
+    var parts = String(a.name || '').trim().split(/\s+/);
+    var firstName = parts[0] || '';
+    var lastName = parts.slice(1).join(' ') || '';
+    var gender = a.gender === 'Female' ? 'Female' : 'Male';
+    var dob = String(a.dob || '').slice(0, 10);
+
+    var m = SS.modal({
+      title: 'Approve & Enrol — ' + (a.applicationNo || ''),
+      size: 'lg',
+      body: '<p class="form-hint" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> Application <b>' + SS.esc(a.name || '') + '</b> will become an enrolled student. Admission / roll / registration numbers are generated automatically and a fees account is opened.</p>' +
+        '<form id="approveForm" class="form-grid" novalidate>' +
+          '<div class="form-group"><label>First Name <span class="required">*</span></label><input class="input" name="firstName" value="' + SS.esc(firstName) + '"></div>' +
+          '<div class="form-group"><label>Last Name</label><input class="input" name="lastName" value="' + SS.esc(lastName) + '"></div>' +
+          '<div class="form-group"><label>Father\u2019s Name</label><input class="input" name="fatherName" value="' + SS.esc(a.fatherName || '') + '"></div>' +
+          '<div class="form-group"><label>Date of Birth</label><input class="input" type="date" name="dob" value="' + SS.esc(dob) + '"></div>' +
+          '<div class="form-group"><label>Gender</label><select class="select" name="gender"><option value="Male"' + (gender === 'Male' ? ' selected' : '') + '>Male</option><option value="Female"' + (gender === 'Female' ? ' selected' : '') + '>Female</option></select></div>' +
+          '<div class="form-group"><label>Email</label><input class="input" type="email" name="email" value="' + SS.esc(a.email || '') + '" id="aprEmail"></div>' +
+          '<div class="form-group"><label>Phone <span class="required">*</span></label><input class="input" name="phone" value="' + SS.esc(a.phone || '') + '"></div>' +
+          '<div class="form-group"><label>Address</label><input class="input" name="address" value="' + SS.esc(a.address || '') + '"></div>' +
+          '<div class="form-group"><label>Course <span class="required">*</span></label><select class="select" name="courseId" id="aprCourse">' +
+            '<option value="">— Select course —</option>' +
+            courses.map(function (c) { return '<option value="' + c.id + '"' + (c.id === a.courseId ? ' selected' : '') + '>' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="form-group"><label>Admission Date</label><input class="input" type="date" name="admissionDate" value="' + SS.today() + '"></div>' +
+          '<div class="full" style="border-top:1.5px dashed var(--border);padding-top:16px;margin-top:6px">' +
+            '<label class="flex gap-2" style="cursor:pointer;font-weight:600;font-size:.9rem">' +
+              '<input type="checkbox" id="accToggle" style="width:18px;height:18px;accent-color:#6C3BFF"> Create login account for this student</label>' +
+            '<div id="accFields" style="display:none;margin-top:14px">' +
+              '<div class="form-grid">' +
+                '<div class="form-group"><label>Login Email</label><input class="input" type="email" id="accEmail" value="' + SS.esc(a.email || '') + '"></div>' +
+                '<div class="form-group"><label>Password <span class="required">*</span></label><input class="input" type="text" id="accPassword" placeholder="Min 6 characters" autocomplete="new-password"></div>' +
+              '</div>' +
+              '<p class="form-hint"><i class="fa-solid fa-circle-info"></i> If the email already has an account, the student is still enrolled without a login.</p>' +
+            '</div>' +
+          '</div>' +
+        '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: 'Approve & Enrol', cls: 'btn-primary', icon: 'fa-user-plus', onClick: function (close) { saveApproval(close, m.modal, a); } }
+      ]
+    });
+
+    var form = m.modal.querySelector('#approveForm');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+
+    var accToggle = form.querySelector('#accToggle');
+    var accFields = form.querySelector('#accFields');
+    accToggle.addEventListener('change', function () { accFields.style.display = accToggle.checked ? '' : 'none'; });
+
+    var accEmail = form.querySelector('#accEmail');
+    var accTouched = !!accEmail.value.trim();
+    accEmail.addEventListener('input', function () { accTouched = !!accEmail.value.trim(); });
+    form.querySelector('#aprEmail').addEventListener('input', function () {
+      if (!accTouched) accEmail.value = form.querySelector('#aprEmail').value.trim();
+    });
+  }
+
+  async function saveApproval(close, modal, app) {
+    var form = modal.querySelector('#approveForm');
+    var data = SS.serializeForm(form);
+    if (!data.firstName) { SS.toast('First name is required', 'error'); return; }
+    if (!data.phone) { SS.toast('Phone number is required', 'error'); return; }
+    if (!data.courseId) { SS.toast('Please select a course', 'error'); return; }
+
+    var accToggle = form.querySelector('#accToggle').checked;
+    var accEmail = form.querySelector('#accEmail').value.trim();
+    var accPassword = form.querySelector('#accPassword').value;
+    if (accToggle && (!accEmail || accPassword.length < 6)) {
+      SS.toast('Login account needs a valid email and a password of at least 6 characters', 'error');
+      return;
+    }
+
+    var course = courseById(data.courseId);
+    var name = ((data.firstName || '') + ' ' + (data.lastName || '')).trim();
+    var ts = new Date().toISOString();
+
+    try {
+      var seq = await nextSeq('students');
+      var code = course ? String(course.code || 'SSICE').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SSICE' : 'SSICE';
+      var rec = {
+        admissionNo: 'SSICE-' + NUM_YEAR + '-' + pad3(seq),
+        rollNo: code + '-' + pad3(seq),
+        registrationNo: 'REG-' + NUM_YEAR + '-' + pad3(seq),
+        firstName: data.firstName, lastName: data.lastName || '', fatherName: data.fatherName || '',
+        motherName: '', dob: data.dob || '', gender: data.gender || 'Male',
+        email: data.email || '', phone: data.phone, address: data.address || '',
+        city: 'Kasganj', state: 'Uttar Pradesh', pin: '207403',
+        courseId: data.courseId, batchId: '',
+        admissionDate: data.admissionDate || SS.today(), session: '2025-26',
+        status: 'active', photo: '', parentId: '', createdAt: ts
+      };
+      var sid = await SSDB.push('students', rec);
+      if (course) {
+        await SSDB.push('fees', {
+          studentId: sid, admissionNo: rec.admissionNo, studentName: name,
+          courseId: course.id, courseName: course.name || '',
+          totalFees: SS.num(course.fees), paidAmount: 0, status: 'unpaid', createdAt: ts
+        });
+      }
+      if (accToggle) {
+        try {
+          var cred = await SSDB.auth.createUser(accEmail, accPassword);
+          await SSDB.set('users/' + cred.uid, { role: 'student', name: name, email: accEmail, refId: sid, createdAt: ts });
+          SS.toast('Login account created for ' + accEmail, 'info');
+        } catch (e) {
+          SS.toast('Login account not created: ' + (e.message || 'unknown error') + ' — student enrolled without account', 'warn');
+        }
+      }
+      await SSDB.update('admissions/' + app.id, { status: 'enrolled' });
+      SS.toast(app.applicationNo + ' approved — ' + name + ' enrolled as ' + rec.admissionNo, 'success');
+      SS.audit(user, 'approve admission', app.applicationNo + ' → ' + name + ' (' + rec.admissionNo + ')');
+      close();
+      await load();
+    } catch (e) {
+      SS.toast('Enrolment failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- reject ---------- */
+  async function rejectApp(id) {
+    var a = apps.find(function (x) { return x.id === id; });
+    if (!a) return;
+    var ok = await confirmDlg('Reject application ' + (a.applicationNo || '') + ' from "' + (a.name || '') + '"?', 'Reject Application');
+    if (!ok) return;
+    try {
+      await SSDB.update('admissions/' + id, { status: 'rejected' });
+      SS.toast('Application rejected — ' + (a.applicationNo || ''), 'success');
+      SS.audit(user, 'reject admission', (a.applicationNo || '') + ' → ' + (a.name || ''));
+      await load();
+    } catch (e) {
+      SS.toast('Action failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- CSV export ---------- */
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    var rows = filtered().map(function (a) {
+      var c = courseById(a.courseId);
+      return {
+        applicationNo: a.applicationNo || '', name: a.name || '', phone: a.phone || '', email: a.email || '',
+        course: c ? (c.name || '') : (a.courseId || ''), dob: a.dob || '', gender: a.gender || '',
+        status: a.status || '', appliedOn: a.createdAt ? SS.dateFmt(a.createdAt) : ''
+      };
+    });
+    if (!rows.length) { SS.toast('No applications to export for the current filters', 'warn'); return; }
+    var headers = [
+      { key: 'applicationNo', label: 'Application No' }, { key: 'name', label: 'Applicant' },
+      { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'course', label: 'Course' },
+      { key: 'dob', label: 'Date of Birth' }, { key: 'gender', label: 'Gender' },
+      { key: 'status', label: 'Status' }, { key: 'appliedOn', label: 'Applied On' }
+    ];
+    SS.download('admissions.csv', SS.toCSV(headers, rows));
+    SS.toast(rows.length + ' applications exported to admissions.csv', 'success');
+  });
+
+  /* ---------- toolbar + table wiring ---------- */
+  document.getElementById('searchInput').addEventListener('input', SS.debounce(function (e) {
+    state.q = e.target.value.trim().toLowerCase();
+    render();
+  }, 250));
+
+  document.getElementById('statusChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    document.querySelectorAll('#statusChips .chip').forEach(function (c) { c.classList.remove('active'); });
+    chip.classList.add('active');
+    state.status = chip.getAttribute('data-status') || '';
+    render();
+  });
+
+  document.getElementById('admBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    if (act === 'view') openView(id);
+    else if (act === 'approve') openApprove(id);
+    else if (act === 'reject') rejectApp(id);
+  });
+
+  /* ---------- boot ---------- */
+  document.getElementById('admBody').innerHTML = '<tr><td colspan="6">' + SS.skeletonRows(6, 6) + '</td></tr>';
+  load().catch(function (e) {
+    SS.toast('Failed to load applications: ' + (e.message || 'unknown error'), 'error');
+    document.getElementById('admBody').innerHTML = '<tr><td colspan="6">' + SS.empty('fa-triangle-exclamation', 'Could not load applications') + '</td></tr>';
+  });
+});
+</script>
+</body>
+</html>

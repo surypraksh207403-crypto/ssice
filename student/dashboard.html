@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=206">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.student-hero{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:var(--grad-deep);color:#fff;border-radius:20px;padding:24px 26px;margin-bottom:24px;box-shadow:var(--glow);position:relative;overflow:hidden}
+.student-hero .profile-photo{width:96px;height:96px;border-radius:22px;font-size:1.7rem;box-shadow:0 10px 26px rgba(0,0,0,.28);flex-shrink:0}
+.hero-title{font-family:var(--font-head);font-weight:800;font-size:1.5rem;line-height:1.2;color:#fff}
+.hero-sub{color:rgba(255,255,255,.75);font-size:.86rem;margin-top:3px}
+.hero-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hero-chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:99px;padding:7px 14px;font-size:.78rem;font-weight:600}
+.hero-adm{margin-left:auto;text-align:right;font-size:.76rem;color:rgba(255,255,255,.7)}
+.hero-adm b{display:block;font-size:.9rem;color:#fff;font-family:var(--font-head)}
+@media(max-width:640px){.hero-adm{margin-left:0;text-align:left}.hero-title{font-size:1.2rem}}
+.result-big{font-family:var(--font-head);font-weight:800;font-size:2.2rem;color:var(--primary);line-height:1}
+/* compact 2-line scroll boxes — do line tak, baaki custom scrollbar se drag karke dekho */
+.sec-scroll{overflow-y:scroll;padding-right:22px;scrollbar-width:none;-ms-overflow-style:none}
+.sec-scroll::-webkit-scrollbar{display:none;width:0;height:0}
+.sec-wrap{position:relative}
+/* custom draggable scrollbar — bada purple thumb, pakdo aur kheencho */
+.ss-sb{position:absolute;top:3px;bottom:3px;right:2px;width:16px;border-radius:99px;background:rgba(108,59,255,.12);cursor:pointer;z-index:3}
+.ss-sb-thumb{position:absolute;left:3px;right:3px;top:0;height:40px;border-radius:99px;background:var(--primary);cursor:grab;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 1px 4px rgba(76,29,214,.25);touch-action:none;user-select:none;-webkit-user-select:none;transition:background .12s}
+.ss-sb-thumb:hover{background:#5927E6}
+.ss-sb-thumb.ss-sb-active{cursor:grabbing;background:#4A1BD6}
+.sec-created{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;color:var(--text-muted);margin-top:3px;font-weight:500}
+.sec-created i{font-size:.68rem}
+.sec-more{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.72rem;font-weight:600;color:var(--text-muted);padding:8px 0 2px;letter-spacing:.02em}
+.sec-more i{color:var(--primary);animation:bobY 1.2s ease-in-out infinite}
+@keyframes bobY{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+</style>
+</head>
+<body data-page="dashboard">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Your personal SSICE snapshot — attendance, fees, exams &amp; notices</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <a class="btn btn-primary btn-sm" href="exams.html"><i class="fa-solid fa-desktop"></i> Take an Exam</a>
+          <a class="btn btn-ghost btn-sm" href="profile.html"><i class="fa-solid fa-id-card"></i> My Profile</a>
+        </div>
+      </div>
+
+      <div class="student-hero" id="heroCard">
+        <div class="spinner-wrap" style="width:100%"><div class="spinner"></div></div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-calendar-check"></i></span><div><div class="stat-value"><span class="counter" id="stAtt">0</span>%</div><div class="stat-label">Attendance (30 days)</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><div class="stat-value" id="stDue">—</div><div class="stat-label">Fees Due</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-file-pen"></i></span><div><div class="stat-value"><span class="counter" id="stExams">0</span></div><div class="stat-label">Upcoming / Published Exams</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(217,119,6,.12);color:var(--warn)"><i class="fa-solid fa-certificate"></i></span><div><div class="stat-value"><span class="counter" id="stCerts">0</span></div><div class="stat-label">Certificates</div></div></div>
+      </div>
+
+      <div class="data-card mb-4">
+        <h3 class="mb-2" style="font-size:1.05rem">Quick Actions</h3>
+        <div class="qa-grid">
+          <a class="qa-tile" href="courses.html"><i class="fa-solid fa-book-open"></i> My Courses<span class="qa-sub">Course, syllabus &amp; batch</span></a>
+          <a class="qa-tile" href="attendance.html"><i class="fa-solid fa-calendar-check"></i> Attendance<span class="qa-sub">Month-wise calendar</span></a>
+          <a class="qa-tile" href="fees.html"><i class="fa-solid fa-indian-rupee-sign"></i> Fees<span class="qa-sub">Balance &amp; receipts</span></a>
+          <a class="qa-tile" href="results.html"><i class="fa-solid fa-ranking-star"></i> Results<span class="qa-sub">Published marksheets</span></a>
+          <a class="qa-tile" href="exams.html"><i class="fa-solid fa-desktop"></i> Online Exams<span class="qa-sub">MCQ tests with timer</span></a>
+          <a class="qa-tile" href="study-material.html"><i class="fa-solid fa-folder-open"></i> Study Material<span class="qa-sub">Notes, PDFs &amp; videos</span></a>
+        </div>
+      </div>
+
+      <div class="data-card mb-4" id="practiceCard">
+        <div class="flex between wrap gap-2 mb-2">
+          <h3 style="font-size:1.05rem"><i class="fa-solid fa-layer-group"></i> Practice Sections &amp; Online MCQ Exams</h3>
+          <a class="btn btn-ghost btn-sm" href="exams.html">All Sections</a>
+        </div>
+        <div id="practiceList"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem">Recent Notices</h3>
+            <a class="btn btn-ghost btn-sm" href="notices.html">View all</a>
+          </div>
+          <div id="recentNotices"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div>
+          <div class="data-card mb-4">
+            <div class="flex between mb-2">
+              <h3 style="font-size:1.05rem">Latest Result</h3>
+              <a class="btn btn-ghost btn-sm" href="results.html">All</a>
+            </div>
+            <div id="latestResult"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+          </div>
+          <div class="data-card">
+            <div class="flex between mb-2">
+              <h3 style="font-size:1.05rem">Recent Payments</h3>
+              <a class="btn btn-ghost btn-sm" href="fees.html">Fees</a>
+            </div>
+            <div id="recentPayments"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=213"></script>
+<script src="../assets/js/firebase-init.js?v=213"></script>
+<script src="../assets/js/demo-data.js?v=213"></script>
+<script src="../assets/js/ssice.js?v=213"></script>
+<script src="../assets/js/student.js?v=213"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  const fullName = ((me.firstName || '') + ' ' + (me.lastName || '')).trim();
+
+  function heroPhoto(photo, name) {
+    if (photo) return '<div class="profile-photo"><img src="' + SS.esc(photo) + '" alt="' + SS.esc(name) + '" onerror="this.style.display=\'none\'"></div>';
+    const parts = String(name || '?').trim().split(/\s+/);
+    const ini = (parts[0] ? parts[0][0] : '?') + (parts[1] ? parts[1][0] : '');
+    return '<div class="profile-photo">' + SS.esc(ini.toUpperCase()) + '</div>';
+  }
+
+  const dateKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  let courses = [], batches = [], notices = [], payments = [], results = [], exams = [], certs = [], fees = [], att = [], onlineExams = [];
+  let sections = [], mcqs = [];
+  try {
+    [courses, batches, notices, payments, results, exams, certs, fees, att, sections, mcqs, onlineExams] = await Promise.all([
+      SSDB.list('courses'), SSDB.list('batches'), SSDB.list('notices'),
+      SSDB.list('feePayments'), SSDB.list('results'), SSDB.list('exams'),
+      SSDB.list('certificates'), SSDB.list('fees'),
+      SSDB.list('attendance/' + user.refId),
+      SSDB.list('mcqSections'), SSDB.list('mcqQuestions'), SSDB.list('onlineExams')
+    ]);
+  } catch (e) { /* render with whatever loaded */ }
+
+  const course = courses.find(c => c.id === me.courseId) || null;
+  const batch = batches.find(b => b.id === me.batchId) || null;
+
+  /* ---- hero ---- */
+  const hr = new Date().getHours();
+  const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  let chips = '';
+  if (course) chips += '<span class="hero-chip"><i class="fa-solid fa-book-open"></i> ' + SS.esc(course.name || course.code || '') + '</span>';
+  if (batch) chips += '<span class="hero-chip"><i class="fa-solid fa-clock"></i> ' + SS.esc(batch.name || '') + (batch.timing ? ' · ' + SS.esc(batch.timing) : '') + '</span>';
+  if (!chips) chips = '<span class="hero-chip"><i class="fa-solid fa-circle-info"></i> Course / batch not assigned yet</span>';
+  document.getElementById('heroCard').innerHTML =
+    heroPhoto(me.photo, fullName) +
+    '<div style="min-width:220px;flex:1"><div class="hero-title">' + SS.esc(greet) + ', ' + SS.esc(me.firstName || fullName) + '!</div>' +
+    '<div class="hero-sub">Welcome back to your SSICE student portal</div>' +
+    '<div class="hero-chips">' + chips + '</div></div>' +
+    '<div class="hero-adm">Admission No<b>' + SS.esc(me.admissionNo || '—') + '</b>Session ' + SS.esc(me.session || '—') + '</div>';
+
+  /* ---- stats ---- */
+  const cutoff = dateKey(new Date(Date.now() - 30 * 86400000));
+  const recent = att.filter(a => a.id >= cutoff && a.id <= SS.today());
+  const marked = recent.length;
+  const attended = recent.filter(a => a.status === 'present' || a.status === 'late').length;
+  const attPct = marked ? Math.round(attended / marked * 100) : 0;
+
+  const myFee = fees.find(f => f.studentId === user.refId) || null;
+  const due = myFee ? Math.max(SS.num(myFee.totalFees) - SS.num(myFee.paidAmount), 0) : 0;
+
+  const examCount = exams.filter(e => e.courseId === me.courseId && (e.status === 'upcoming' || e.status === 'published')).length;
+  const certCount = certs.filter(c => c.studentId === user.refId).length;
+
+  document.getElementById('stAtt').setAttribute('data-count', attPct);
+  document.getElementById('stExams').setAttribute('data-count', examCount);
+  document.getElementById('stCerts').setAttribute('data-count', certCount);
+  document.getElementById('stDue').textContent = SS.money(due);
+  SS.animateCounters(document.getElementById('statsGrid'));
+
+  /* ---- practice sections + online-added questions + Online MCQ Exams (old website jaisa) ---- */
+  function courseMatch(cid) { return !me.courseId ? true : String(cid) === String(me.courseId); }
+  const mySecs = sections
+    .filter(s => s.active !== false && courseMatch(s.courseId))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const hasSec = {};
+  mySecs.forEach(s => { hasSec[s.id] = true; });
+  const loose = mcqs.filter(q => q.active !== false && courseMatch(q.courseId) && !q.examId && !hasSec[String(q.sectionId || '')]);
+  const bySub = {};
+  loose.forEach(q => {
+    const k = String(q.subject || '').trim() || '_none';
+    (bySub[k] = bySub[k] || []).push(q);
+  });
+  const myExams = onlineExams.filter(e => e.active !== false && courseMatch(e.courseId))
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+
+  const subHead = (t, badge) => '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px">' +
+    '<span style="font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted)">' + t + '</span>' +
+    '<span class="badge badge-muted" style="font-size:.66rem">' + badge + '</span></div>';
+  const pracEl = document.getElementById('practiceList');
+
+  /* har subsection apne compact 2-line scroll box me — baaki rows scroll karke dekho */
+  const secBox = (rowsHtml) => '<div class="sec-wrap"><div class="sec-scroll">' + rowsHtml + '</div></div><div class="sec-more" style="display:none"></div>';
+  const createdLine = (label, val) => '<div class="sec-created"><i class="fa-regular fa-clock"></i> ' + label + ': ' + SS.dateTimeFmt(val) + '</div>';
+  function clampBoxes() {
+    pracEl.querySelectorAll('.sec-scroll').forEach(box => {
+      const moreEl = box.parentElement && box.parentElement.nextElementSibling;
+      const more = SS.twoRowScroll(box);
+      if (box.parentElement) box.parentElement.classList.toggle('is-clamped', more > 0);
+      if (moreEl && moreEl.classList.contains('sec-more')) {
+        if (more) { moreEl.innerHTML = '<i class="fa-solid fa-angles-down"></i> ' + more + ' aur niche hain — scroll karke dekho'; moreEl.style.display = ''; }
+        else moreEl.style.display = 'none';
+      }
+    });
+  }
+
+  let phtml = '';
+
+  /* 1) bulk question sections (admin-created) */
+  if (mySecs.length) {
+    const rows = mySecs.map(s => {
+      const count = mcqs.filter(q => q.sectionId === s.id && q.active !== false && !q.examId).length;
+      return '<div class="fee-row"><div><b style="font-size:.92rem"><i class="fa-solid fa-layer-group text-accent"></i> ' + SS.esc(s.name || 'Section') + '</b>' +
+        '<div class="text-muted" style="font-size:.76rem">' + count + ' question' + (count === 1 ? '' : 's') +
+        (SS.num(s.timeMin) ? ' · ' + SS.num(s.timeMin) + ' min timer' : ' · no time limit') +
+        (s.subject ? ' · ' + SS.esc(s.subject) : '') + '</div>' +
+        createdLine('Created', s.createdAt) + '</div>' +
+        '<div style="text-align:right"><a class="btn btn-primary btn-sm" href="exams.html?section=' + encodeURIComponent(s.id) + '">' +
+        '<i class="fa-solid fa-play"></i> Start</a></div></div>';
+    }).join('');
+    phtml += subHead('Question Sections', mySecs.length + ' section' + (mySecs.length === 1 ? '' : 's')) + secBox(rows);
+  }
+
+  /* 2) online-added questions (no section) grouped by subject */
+  const gKeys = Object.keys(bySub).sort((a, b) => a.localeCompare(b));
+  if (gKeys.length) {
+    const rows = gKeys.map(k => {
+      const nm = k === '_none' ? 'Other Questions' : 'Subject: ' + k;
+      const newest = bySub[k].reduce((m, q) => { const c = String(q.createdAt || ''); return c > m ? c : m; }, '');
+      return '<div class="fee-row"><div><b style="font-size:.92rem"><i class="fa-solid fa-clipboard-question text-accent"></i> ' + SS.esc(nm) + '</b>' +
+        '<div class="text-muted" style="font-size:.76rem">' + bySub[k].length + ' question' + (bySub[k].length === 1 ? '' : 's') + ' · no time limit</div>' +
+        createdLine('Added', newest) + '</div>' +
+        '<div style="text-align:right"><a class="btn btn-primary btn-sm" href="exams.html?group=' + encodeURIComponent(k) + '">' +
+        '<i class="fa-solid fa-play"></i> Start</a></div></div>';
+    }).join('');
+    phtml += subHead('Online Added Questions', loose.length + ' Q') + secBox(rows);
+  }
+
+  /* 3) Online MCQ Exams — old website ke exams, ek hi section me jaise pehle the */
+  if (myExams.length) {
+    const rows = myExams.map(e2 =>
+      '<div class="fee-row"><div><b style="font-size:.92rem"><i class="fa-solid fa-desktop text-accent"></i> ' + SS.esc(e2.title || 'Exam') + '</b>' +
+      '<div class="text-muted" style="font-size:.76rem">' + SS.num(e2.durationMin || 15) + ' min · ' + SS.num(e2.questionCount || 10) + ' questions' +
+      (e2.subject && e2.subject !== e2.title ? ' · ' + SS.esc(e2.subject) : '') + '</div>' +
+      createdLine('Created', e2.createdAt) + '</div>' +
+      '<div style="text-align:right"><a class="btn btn-primary btn-sm" href="exams.html?exam=' + encodeURIComponent(e2.id) + '">' +
+      '<i class="fa-solid fa-play"></i> Start</a></div></div>'
+    ).join('');
+    phtml += subHead('Online MCQ Exams', myExams.length + ' exam' + (myExams.length === 1 ? '' : 's')) + secBox(rows);
+  }
+
+  if (phtml) {
+    pracEl.innerHTML = phtml;
+    clampBoxes();
+    var rzT;
+    window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(clampBoxes, 200); });
+  } else {
+    pracEl.innerHTML = SS.empty('fa-layer-group', 'No practice sections or online exams yet — admin jab add karega, yahan section ban ke dikhega.');
+  }
+
+  /* ---- notices (audience: students | all | parents) ---- */
+  const AUD = ['students', 'parents', 'all'];
+  const myNotices = notices
+    .filter(n => n.active !== false && AUD.indexOf(String(n.audience || 'all')) !== -1)
+    .sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')))
+    .slice(0, 4);
+  const mnEl = document.getElementById('recentNotices');
+  if (myNotices.length) {
+    mnEl.innerHTML = myNotices.map(n => {
+      const d = String(n.date || n.createdAt || '');
+      const dt = new Date(d.length >= 10 ? d.slice(0, 10) + 'T00:00:00' : d);
+      const day = isNaN(dt) ? '—' : dt.getDate();
+      const mon = isNaN(dt) ? '' : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][dt.getMonth()];
+      return '<div class="notice-card' + (n.pinned ? ' pinned' : '') + '" style="padding:13px 14px">' +
+        '<div class="notice-date"><div class="nd-day">' + day + '</div><div class="nd-mon">' + SS.esc(mon) + '</div></div>' +
+        '<div class="notice-body"><h3 style="font-size:.92rem">' + SS.esc(n.title || 'Notice') + '</h3>' +
+        '<p style="font-size:.8rem">' + SS.esc(String(n.content || '').slice(0, 110)) + (String(n.content || '').length > 110 ? '…' : '') + '</p>' +
+        '<div class="notice-meta">' + SS.statusBadge(n.audience || 'all') + (n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> Pinned</span>' : '') + '</div></div></div>';
+    }).join('');
+  } else {
+    mnEl.innerHTML = SS.empty('fa-bullhorn', 'No notices for you right now');
+  }
+
+  /* ---- latest published result ---- */
+  const published = results
+    .filter(r => r.studentId === user.refId && r.published)
+    .sort((a, b) => String(b.declaredAt || b.createdAt || '').localeCompare(String(a.declaredAt || a.createdAt || '')));
+  const latestEl = document.getElementById('latestResult');
+  if (published.length) {
+    const r = published[0];
+    latestEl.innerHTML =
+      '<div class="text-muted" style="font-size:.8rem">' + SS.esc(r.examName || 'Exam') + '</div>' +
+      '<div class="flex between wrap gap-2" style="margin-top:8px"><div class="result-big">' + SS.num(r.percentage) + '%</div>' +
+      '<div style="text-align:right">' + SS.gradeBadge(r.grade || SS.grade(r.percentage)) + ' ' + SS.statusBadge(r.status || '') +
+      '<div class="text-muted" style="font-size:.74rem;margin-top:6px">Declared ' + SS.dateFmt(r.declaredAt || r.createdAt) + '</div></div></div>' +
+      '<a class="btn btn-ghost btn-sm btn-block" href="results.html" style="margin-top:14px"><i class="fa-solid fa-expand"></i> View full result</a>';
+  } else {
+    latestEl.innerHTML = SS.empty('fa-ranking-star', 'No results published yet');
+  }
+
+  /* ---- recent payments ---- */
+  const myPayments = payments
+    .filter(p => p.studentId === user.refId)
+    .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')))
+    .slice(0, 5);
+  const payEl = document.getElementById('recentPayments');
+  if (myPayments.length) {
+    payEl.innerHTML = myPayments.map(p =>
+      '<div class="fee-row"><div><b style="font-size:.9rem">' + SS.esc(p.receiptNo || 'Receipt') + '</b>' +
+      '<div class="text-muted" style="font-size:.76rem">' + SS.dateFmt(p.date || p.createdAt) + ' · ' + SS.esc(String(p.mode || '—').toUpperCase()) + '</div></div>' +
+      '<div style="text-align:right"><span class="fee-amount">' + SS.money(p.amount) + '</span>' +
+      '<div><a href="fees.html" style="font-size:.74rem;color:var(--primary);font-weight:600">View fees</a></div></div></div>'
+    ).join('');
+  } else {
+    payEl.innerHTML = SS.empty('fa-receipt', 'No payments recorded yet');
+  }
+});
+</script>
+</body>
+</html>

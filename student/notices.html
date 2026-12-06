@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notices | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="notices">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Notices</h1>
+          <p>Announcements from the institute for students</p>
+        </div>
+        <div class="search-bar" style="min-width:260px">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input class="input" type="search" id="noticeSearch" placeholder="Search notices…" aria-label="Search notices">
+        </div>
+      </div>
+
+      <div id="noticeArea"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  const area = document.getElementById('noticeArea');
+  const searchInput = document.getElementById('noticeSearch');
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let all = [], query = '';
+
+  try { all = await SSDB.list('notices'); } catch (e) { /* empty state below */ }
+
+  const visible = all.filter(n =>
+    n.active !== false && ['students', 'parents', 'all'].indexOf(String(n.audience || 'all')) !== -1
+  );
+
+  function noticeCard(n) {
+    const d = String(n.date || n.createdAt || '');
+    const dt = new Date(d.length >= 10 ? d.slice(0, 10) + 'T00:00:00' : d);
+    const day = isNaN(dt) ? '—' : dt.getDate();
+    const mon = isNaN(dt) ? '' : MONTHS[dt.getMonth()];
+    const yr = isNaN(dt) ? '' : dt.getFullYear();
+    return '<article class="notice-card' + (n.pinned ? ' pinned' : '') + '">' +
+      '<div class="notice-date" aria-hidden="true"><div class="nd-day">' + day + '</div><div class="nd-mon">' + SS.esc(mon) + '<br>' + SS.esc(String(yr)) + '</div></div>' +
+      '<div class="notice-body"><h3>' + SS.esc(n.title || 'Notice') + '</h3>' +
+      '<p>' + SS.nl2br(n.content || '') + '</p>' +
+      '<div class="notice-meta">' + SS.statusBadge(n.audience || 'all') +
+      (n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> Pinned</span>' : '') +
+      '<span class="badge badge-muted">' + SS.dateFmt(n.date || n.createdAt) + '</span>' +
+      '</div></div></article>';
+  }
+
+  function render() {
+    const q = query.trim().toLowerCase();
+    let rows = visible;
+    if (q) rows = rows.filter(n => (String(n.title || '') + ' ' + String(n.content || '')).toLowerCase().indexOf(q) !== -1);
+    rows = rows.slice().sort((a, b) =>
+      ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) ||
+      String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+
+    if (q && !rows.length) {
+      area.innerHTML = SS.empty('fa-magnifying-glass', 'No notices match "' + query + '"');
+      return;
+    }
+    area.innerHTML = rows.length
+      ? rows.map(noticeCard).join('')
+      : SS.empty('fa-bullhorn', 'No notices for you right now');
+  }
+
+  searchInput.addEventListener('input', SS.debounce(function () {
+    query = searchInput.value;
+    render();
+  }, 220));
+
+  render();
+});
+</script>
+</body>
+</html>

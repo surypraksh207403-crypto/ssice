@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Results | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.result-tot{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}
+.result-tot .rt-box{flex:1;min-width:120px;background:var(--surface-2);border-radius:14px;padding:12px 14px;text-align:center}
+.result-tot .rt-box b{font-family:var(--font-head);font-size:1.15rem;display:block}
+.result-tot .rt-box span{font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+</style>
+</head>
+<body data-page="results">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Results</h1>
+          <p>Published exam results with marksheet download</p>
+        </div>
+      </div>
+
+      <div id="resArea"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+  const area = document.getElementById('resArea');
+
+  let results = [];
+  try { results = await SSDB.list('results'); } catch (e) { /* empty state below */ }
+
+  const mine = results
+    .filter(r => r.studentId === user.refId && r.published)
+    .sort((a, b) => String(b.declaredAt || b.createdAt || '').localeCompare(String(a.declaredAt || a.createdAt || '')));
+
+  let html = '<div class="data-card">' +
+    '<div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem">Published Results</h3>' +
+    '<span class="badge badge-info">' + mine.length + ' result(s)</span></div>' +
+    '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+    '<th>Exam</th><th>Course</th><th>Percentage</th><th>Grade</th><th>Status</th><th>Declared On</th><th>Action</th>' +
+    '</tr></thead><tbody>';
+
+  if (mine.length) {
+    mine.forEach(r => {
+      const grade = r.grade || SS.grade(r.percentage);
+      html += '<tr>' +
+        '<td><b>' + SS.esc(r.examName || 'Exam') + '</b></td>' +
+        '<td class="text-muted">' + SS.esc(r.courseName || '—') + '</td>' +
+        '<td><b>' + SS.num(r.percentage) + '%</b></td>' +
+        '<td>' + SS.gradeBadge(grade) + '</td>' +
+        '<td>' + SS.statusBadge(r.status || '') + '</td>' +
+        '<td class="text-muted">' + SS.dateFmt(r.declaredAt || r.createdAt) + '</td>' +
+        '<td><button class="btn btn-ghost btn-sm" data-view="' + SS.esc(r.id) + '"><i class="fa-solid fa-eye"></i> View</button></td>' +
+        '</tr>';
+    });
+  } else {
+    html += '<tr><td colspan="7">' + SS.empty('fa-ranking-star', 'No published results yet — results appear here once the institute declares them.') + '</td></tr>';
+  }
+  html += '</tbody></table></div></div>';
+  area.innerHTML = html;
+
+  function viewResult(r) {
+    const sm = r.subjectMarks || {};
+    const rows = Object.keys(sm).map(sid => {
+      const s = sm[sid] || {};
+      return '<tr><td>' + SS.esc(s.name || sid) + '</td><td><b>' + SS.num(s.obtained) + '</b></td><td>' + SS.num(s.max) + '</td></tr>';
+    }).join('');
+    SS.modal({
+      title: (r.examName || 'Result') + ' — Marksheet', size: 'lg',
+      body:
+        '<div class="flex gap-2 wrap mb-2" style="font-size:.84rem;color:var(--text-muted)">' +
+        '<span><i class="fa-solid fa-user-graduate"></i> ' + SS.esc(r.studentName || '') + '</span>' +
+        '<span><i class="fa-solid fa-id-badge"></i> ' + SS.esc(r.rollNo || '—') + '</span>' +
+        '<span><i class="fa-solid fa-book"></i> ' + SS.esc(r.courseName || '—') + '</span>' +
+        '<span><i class="fa-solid fa-calendar"></i> ' + SS.dateFmt(r.declaredAt || r.createdAt) + '</span></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Max</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="3">' + SS.empty('fa-table-list', 'No subject marks recorded') + '</td></tr>') + '</tbody>' +
+        '<tfoot><tr><th>Total</th><th>' + SS.num(r.obtainedMarks) + '</th><th>' + SS.num(r.totalMarks) + '</th></tr></tfoot></table></div>' +
+        '<div class="result-tot">' +
+        '<div class="rt-box"><b>' + SS.num(r.percentage) + '%</b><span>Percentage</span></div>' +
+        '<div class="rt-box"><b>' + SS.gradeBadge(r.grade || SS.grade(r.percentage)) + '</b><span>Grade</span></div>' +
+        '<div class="rt-box"><b>' + SS.statusBadge(r.status || '') + '</b><span>Result</span></div>' +
+        '</div>',
+      actions: [
+        { label: 'Close', cls: 'btn-ghost' },
+        {
+          label: 'Print Marksheet', cls: 'btn-primary', icon: 'fa-print',
+          onClick: function () { window.open('../print/marksheet.html?rid=' + encodeURIComponent(r.id), '_blank', 'noopener'); }
+        }
+      ]
+    });
+  }
+
+  area.querySelectorAll('[data-view]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      const r = mine.find(x => x.id === btn.getAttribute('data-view'));
+      if (r) viewResult(r);
+    }));
+});
+</script>
+</body>
+</html>

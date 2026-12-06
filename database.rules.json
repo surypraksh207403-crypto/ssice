@@ -1,0 +1,193 @@
+{
+  "rules": {
+    "users": {
+      ".read": true,
+      ".write": true
+    },
+    "quizzes": {
+      ".read": true,
+      ".write": true
+    },
+    "results": {
+      ".read": true,
+      ".write": true
+    },
+    "progress": {
+      ".read": true,
+      ".write": true
+    },
+    "typing_tests": {
+      ".read": true,
+      ".write": true
+    },
+    "typing_results": {
+      ".read": true,
+      ".write": true
+    },
+    "ssice": {
+      "users": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || root.child('ssice/users/' + auth.uid + '/role').val() === 'admin')"
+        }
+      },
+      "settings": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "courses": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "batches": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "subjects": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "faculty": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "notices": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "gallery": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "testimonials": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "students": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$sid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === $sid || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + $sid).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "parents": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$pid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === $pid)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "attendance": {
+        "$sid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === $sid || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + $sid).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "fees": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$fid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === data.child('studentId').val() || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + data.child('studentId').val()).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "feePayments": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$pay": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === data.child('studentId').val() || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + data.child('studentId').val()).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "admissions": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$aid": {
+          ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+          ".write": "auth == null || (auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin')"
+        }
+      },
+      "contactMessages": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$mid": {
+          ".write": "auth == null || (auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin')"
+        }
+      },
+      "exams": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "examSubjects": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "marks": {
+        "$eid": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "results": {
+        ".indexOn": [
+          "studentId",
+          "examId"
+        ],
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$rid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === data.child('studentId').val() || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + data.child('studentId').val()).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "publicResults": {
+        ".indexOn": [
+          "rollNo",
+          "registrationNo"
+        ],
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "marksheets": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        "$mid": {
+          ".read": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || root.child('ssice/users/' + auth.uid + '/refId').val() === data.child('studentId').val() || root.child('ssice/parents/' + root.child('ssice/users/' + auth.uid + '/refId').val() + '/studentIds/' + data.child('studentId').val()).val() === true)",
+          ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+        }
+      },
+      "certificates": {
+        ".read": true,
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "studyMaterials": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "mcqQuestions": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "onlineExams": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "onlineAttempts": {
+        ".indexOn": [
+          "studentId",
+          "examId"
+        ],
+        ".read": "auth != null",
+        "$att": {
+          ".write": "auth != null && (root.child('ssice/users/' + auth.uid + '/role').val() === 'admin' || (root.child('ssice/users/' + auth.uid + '/role').val() === 'student' && (!data.exists() && newData.child('studentId').val() === root.child('ssice/users/' + auth.uid + '/refId').val())))"
+        }
+      },
+      "counters": {
+        ".read": true,
+        ".write": true
+      },
+      "auditLogs": {
+        ".read": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'",
+        ".write": "auth != null"
+      },
+      "mcqSections": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('ssice/users/' + auth.uid + '/role').val() === 'admin'"
+      }
+    }
+  }
+}

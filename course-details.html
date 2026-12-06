@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course Details | SSICE Institute</title>
+<meta name="description" content="Course details at SSICE Kasganj — syllabus, subjects, duration, fees and online admission. Grow Your Career With Technology.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .crumbs{display:flex;gap:9px;align-items:center;font-size:.87rem;color:var(--text-muted);margin-bottom:22px;flex-wrap:wrap}
+  .crumbs a{font-weight:600}
+  .crumbs i{font-size:.7rem}
+  .cd-hero{background:var(--grad-deep);border-radius:24px;color:#fff;padding:42px 38px;position:relative;overflow:hidden;margin-bottom:28px}
+  .cd-hero::before{content:"";position:absolute;inset:0;background:radial-gradient(520px 260px at 88% 12%,rgba(168,85,247,.4),transparent 60%)}
+  .cd-hero>*{position:relative}
+  .cd-code{display:inline-block;font-size:.8rem;font-weight:800;letter-spacing:.1em;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:6px 14px;border-radius:99px}
+  .cd-hero h1{color:#fff;font-size:clamp(1.5rem,3.2vw,2.2rem);margin:14px 0 8px}
+  .cd-hero .cd-sub{color:rgba(255,255,255,.82);font-size:.98rem;max-width:640px}
+  .cd-badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .cd-badge{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);padding:8px 16px;border-radius:99px;font-size:.83rem;font-weight:600;backdrop-filter:blur(8px)}
+  .cd-badge i{color:#C4B5FD;margin-right:7px}
+  .cd-grid{display:grid;grid-template-columns:1fr 350px;gap:28px;align-items:start}
+  @media(max-width:900px){.cd-grid{grid-template-columns:1fr}}
+  .syl-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .syl-list li{display:flex;gap:13px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 15px;font-size:.9rem}
+  .syl-num{min-width:27px;height:27px;border-radius:9px;background:var(--grad);color:#fff;font-size:.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:var(--glow)}
+  .subj-chips{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+  .subj-chips .chip{cursor:default}
+  .side-card{position:sticky;top:96px}
+  .fee-big{font-family:var(--font-head);font-size:2.1rem;font-weight:800;color:var(--primary);line-height:1.1}
+  .side-row{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .side-row:last-of-type{border-bottom:none}
+  .side-row i{width:36px;height:36px;border-radius:10px;background:rgba(108,59,255,.1);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .side-row b{display:block;font-size:.94rem}
+  .side-row .text-muted{font-size:.78rem}
+  .share-note{background:rgba(168,85,247,.08);border:1px dashed rgba(168,85,247,.4);border-radius:12px;padding:14px 16px;margin-top:18px}
+  .share-note b{font-size:.88rem}
+  .share-note p{font-size:.8rem;color:var(--text-muted);margin:5px 0 10px}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <section class="section" style="padding-top:38px">
+    <div class="container">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
+        <i class="fa-solid fa-angle-right"></i>
+        <a href="courses.html">Courses</a>
+        <i class="fa-solid fa-angle-right"></i>
+        <span id="crumbCode" aria-current="page">—</span>
+      </nav>
+
+      <div id="courseWrap" aria-live="polite">
+        <div class="spinner-wrap"><div class="spinner"></div><span>Loading course details…</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var wrap = document.getElementById('courseWrap');
+  var crumb = document.getElementById('crumbCode');
+  var id = SS.qs('id');
+
+  function notFound(msg) {
+    wrap.innerHTML =
+      '<div class="card" style="text-align:center;padding:48px 30px">' +
+      SS.empty('fa-magnifying-glass', msg || 'Course not found') +
+      '<p class="text-muted" style="max-width:460px;margin:0 auto">This course may have been removed, or the link you followed is incomplete. Browse all our current courses instead.</p>' +
+      '<div class="flex center gap-2 wrap mt-4">' +
+      '<a class="btn btn-primary" href="courses.html"><i class="fa-solid fa-book-open"></i> Browse All Courses</a>' +
+      '<a class="btn btn-outline" href="index.html"><i class="fa-solid fa-house"></i> Back to Home</a>' +
+      '</div></div>';
+    crumb.textContent = 'Not found';
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  }
+
+  if (!id) { notFound('No course selected'); return; }
+
+  try {
+    var c = await SSDB.get('courses/' + id);
+    if (!c || typeof c !== 'object') { notFound('Course not found'); return; }
+    if (c.active === false) { notFound('This course is no longer offered'); return; }
+
+    document.title = (c.code ? c.code + ' — ' : '') + (c.name || 'Course') + ' | SSICE Institute';
+    crumb.textContent = c.code || c.name || 'Course';
+
+    var syl = String(c.syllabus || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    var subjects = String(c.subjects || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var months = SS.num(c.durationMonths);
+    var shareText = 'Check out ' + (c.name || '') + ' (' + (c.code || '') + ') at SSICE Kasganj — ' + location.href;
+
+    var syllabusHTML = syl.length
+      ? '<ul class="syl-list">' + syl.map(function (s, i) {
+          return '<li><span class="syl-num">' + (i + 1) + '</span><span>' + SS.esc(s) + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="text-muted mt-2">Detailed syllabus is available at the institute office. Please contact us.</p>';
+
+    var subjectsHTML = subjects.length
+      ? '<div class="subj-chips">' + subjects.map(function (s) {
+          return '<span class="chip"><i class="fa-solid fa-circle-check text-success"></i>' + SS.esc(s) + '</span>';
+        }).join('') + '</div>'
+      : '<p class="text-muted mt-2">Subject list available on request.</p>';
+
+    wrap.innerHTML =
+      '<div class="cd-hero" data-aos="fade-up">' +
+        '<span class="cd-code">' + SS.esc(c.code || 'SSICE') + '</span>' +
+        '<h1>' + SS.esc(c.name || 'Course') + '</h1>' +
+        '<p class="cd-sub">' + SS.esc((c.description || '').slice(0, 220)) + '</p>' +
+        '<div class="cd-badges">' +
+          '<span class="cd-badge"><i class="fa-regular fa-clock"></i>' + months + ' Month' + (months === 1 ? '' : 's') + '</span>' +
+          '<span class="cd-badge"><i class="fa-solid fa-indian-rupee-sign"></i>' + SS.money(c.fees) + ' Full Course Fee</span>' +
+          (c.category ? '<span class="cd-badge"><i class="fa-solid fa-tags"></i>' + SS.esc(c.category) + '</span>' : '') +
+          (c.popular ? '<span class="cd-badge"><i class="fa-solid fa-fire"></i> Most Popular</span>' : '') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="cd-grid">' +
+        '<div>' +
+          '<div class="card" data-aos="fade-up">' +
+            '<h2 style="font-size:1.2rem"><i class="fa-solid fa-circle-info text-accent" style="margin-right:10px"></i>About This Course</h2>' +
+            '<p class="text-muted mt-2" style="font-size:.95rem;white-space:pre-line">' + SS.nl2br(c.description || 'Course details are available at the institute office.') + '</p>' +
+          '</div>' +
+
+          '<div class="card mt-3" data-aos="fade-up">' +
+            '<h2 style="font-size:1.2rem"><i class="fa-solid fa-list-check text-accent" style="margin-right:10px"></i>Course Syllabus</h2>' +
+            syllabusHTML +
+          '</div>' +
+
+          '<div class="card mt-3" data-aos="fade-up">' +
+            '<h2 style="font-size:1.2rem"><i class="fa-solid fa-book text-accent" style="margin-right:10px"></i>Subjects Covered</h2>' +
+            subjectsHTML +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card side-card" data-aos="fade-left">' +
+          '<span class="badge badge-primary mb-2" style="align-self:flex-start"><i class="fa-solid fa-indian-rupee-sign"></i> Course Fee</span>' +
+          '<div class="fee-big">' + SS.money(c.fees) + '</div>' +
+          '<p class="text-muted" style="font-size:.8rem;margin-top:4px">One-time fee · Easy installments available</p>' +
+          '<div style="margin-top:14px">' +
+            '<div class="side-row"><i class="fa-regular fa-clock"></i><div><b>' + months + ' Month' + (months === 1 ? '' : 's') + ' Duration</b><span class="text-muted">Morning, afternoon &amp; evening batches</span></div></div>' +
+            '<div class="side-row"><i class="fa-solid fa-certificate"></i><div><b>Certificate Included</b><span class="text-muted">Verifiable online at ssice.in</span></div></div>' +
+            '<div class="side-row"><i class="fa-solid fa-laptop"></i><div><b>1 Student : 1 Computer</b><span class="text-muted">Fully practical training in AC labs</span></div></div>' +
+            '<div class="side-row"><i class="fa-solid fa-briefcase"></i><div><b>Placement Assistance</b><span class="text-muted">Resume &amp; interview preparation</span></div></div>' +
+          '</div>' +
+          '<a class="btn btn-primary btn-block mt-3" href="admission.html?courseId=' + encodeURIComponent(id) + '"><i class="fa-solid fa-file-signature"></i> Apply Now</a>' +
+          '<a class="btn btn-outline btn-block mt-2" href="contact.html"><i class="fa-solid fa-envelope"></i> Contact Us</a>' +
+          '<a class="btn btn-success btn-block mt-2" href="tel:+917983376963"><i class="fa-solid fa-phone"></i> +91 79833 76963</a>' +
+          '<div class="share-note">' +
+            '<b><i class="fa-solid fa-share-nodes text-accent"></i> Share this course</b>' +
+            '<p>Know someone who should join? Send them the details on WhatsApp or copy the link.</p>' +
+            '<div class="flex gap-2 wrap">' +
+              '<a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(shareText) + '"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="copyLinkBtn"><i class="fa-solid fa-link"></i> Copy Link</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var copyBtn = document.getElementById('copyLinkBtn');
+    copyBtn.addEventListener('click', function () {
+      var url = location.href;
+      function ok() { SS.toast('Course link copied to clipboard', 'success'); }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); ok(); } catch (err) { SS.toast('Could not copy the link', 'error'); }
+        ta.remove();
+      }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(ok).catch(fallback);
+      else fallback();
+    });
+
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  } catch (e) {
+    console.error(e);
+    notFound('Could not load this course');
+    SS.toast(e.message || 'Failed to load course', 'error');
+  }
+});
+</script>
+</body>
+</html>

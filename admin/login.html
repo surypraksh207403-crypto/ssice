@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login | SSICE</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo"><img src="../assets/img/logo.svg" alt="SSICE Logo"></div>
+    <h1>Admin Panel</h1>
+    <p class="auth-sub">Sign in to manage SSICE — students, fees, exams &amp; more</p>
+    <div class="auth-error" id="loginError" style="display:none"></div>
+    <form id="loginForm" novalidate>
+      <div class="form-group mb-2">
+        <label for="email">Email Address <span class="required">*</span></label>
+        <div class="auth-input-icon"><i class="fa-solid fa-envelope"></i>
+          <input class="input" type="email" id="email" name="email" placeholder="admin@ssice.in" autocomplete="username" required>
+        </div>
+      </div>
+      <div class="form-group mb-3">
+        <label for="password">Password <span class="required">*</span></label>
+        <div class="auth-input-icon"><i class="fa-solid fa-lock"></i>
+          <input class="input" type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+          <button type="button" id="pwToggle" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer" aria-label="Show password"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Sign In</button>
+    </form>
+    <div class="demo-creds" id="demoCreds">
+      <b><i class="fa-solid fa-flask"></i> DEMO MODE — instant access:</b>
+      <div class="cred-row"><span>Admin: admin@ssice.in / admin123</span><button data-fill="admin" type="button">Fill</button></div>
+    </div>
+    <div class="auth-foot">
+      <a href="../student/login.html">Student Login</a> · <a href="../parent/login.html">Parent Login</a> ·
+      <a href="../login.html">All Logins</a>
+    </div>
+    <div class="auth-foot" style="font-size:.8rem"><a href="../index.html"><i class="fa-solid fa-arrow-left"></i> Back to Website</a></div>
+  </div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/auth.js?v=205"></script>
+</body>
+</html>

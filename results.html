@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Results | SSICE Institute</title>
+<meta name="description" content="Declared exam results of SSICE Kasganj — top performers and recently declared results. Verify your own result by roll number or registration number.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .top-card{position:relative;text-align:center;overflow:hidden;padding-top:34px}
+  .rank-chip{position:absolute;top:14px;left:14px;min-width:36px;height:36px;border-radius:11px;background:rgba(108,59,255,.12);color:var(--primary);font-weight:800;font-family:var(--font-head);display:flex;align-items:center;justify-content:center;font-size:.9rem;padding:0 8px}
+  .rank-chip.r1{background:linear-gradient(135deg,#F59E0B,#F97316);color:#fff;box-shadow:0 6px 18px rgba(245,158,11,.4)}
+  .rank-chip.r2{background:linear-gradient(135deg,#94A3B8,#64748B);color:#fff}
+  .rank-chip.r3{background:linear-gradient(135deg,#C2703D,#9A4E1F);color:#fff}
+  .tp-pct{font-family:var(--font-head);font-size:2.1rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.1}
+  .tp-course{font-size:.8rem;color:var(--text-muted)}
+  .privacy-banner{display:flex;gap:14px;align-items:flex-start;background:rgba(108,59,255,.07);border:1px dashed rgba(108,59,255,.35);border-radius:14px;padding:16px 18px;margin-bottom:22px}
+  .privacy-banner i{color:var(--primary);font-size:1.2rem;margin-top:2px}
+  .verify-cta{background:var(--grad-deep);color:#fff;border:none;border-radius:20px}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <section class="section" style="padding-top:44px">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1><i class="fa-solid fa-award text-accent" style="margin-right:12px"></i>Declared Results</h1>
+          <p>Recently declared exam results and our top performers of the session.</p>
+        </div>
+        <span class="badge badge-info" style="font-size:.82rem;padding:8px 16px"><i class="fa-solid fa-circle-info"></i> Results shown as declared by the examination cell</span>
+      </div>
+
+      <div class="privacy-banner">
+        <i class="fa-solid fa-shield-halved"></i>
+        <div>
+          <b>Privacy Note</b>
+          <p class="text-muted" style="font-size:.88rem;margin-top:3px">Only limited information of declared results is published here, in the interest of student privacy. Detailed marksheets are issued personally at the institute office. To check <em>your own</em> result, use the Result Verification page with your roll number or registration number.</p>
+        </div>
+      </div>
+
+      <div id="resultsWrap" aria-live="polite">
+        <div class="spinner-wrap"><div class="spinner"></div><span>Loading results…</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var wrap = document.getElementById('resultsWrap');
+
+  try {
+    var results = await SSDB.list('publicResults');
+    results = results.filter(function (r) { return r && r.published !== false; });
+
+    if (!results.length) {
+      wrap.innerHTML = SS.empty('fa-award', 'Results will be published here after they are declared by the examination cell.');
+      return;
+    }
+
+    /* ---- (a) Top performers ---- */
+    var top = results.slice().sort(function (a, b) { return SS.num(b.percentage) - SS.num(a.percentage); }).slice(0, 6);
+    var topHTML = top.map(function (r, i) {
+      var rankCls = i === 0 ? ' r1' : i === 1 ? ' r2' : i === 2 ? ' r3' : '';
+      return '<div class="card hoverable top-card" data-aos="fade-up" data-aos-delay="' + Math.min(i * 60, 300) + '">' +
+        '<span class="rank-chip' + rankCls + '">#' + (i + 1) + '</span>' +
+        SS.avatar(r.studentName, 'lg') +
+        '<h3 style="font-size:1rem;margin-top:10px">' + SS.esc(r.studentName) + '</h3>' +
+        '<span class="tp-course">' + SS.esc(r.courseName || '') + '</span>' +
+        '<div class="tp-pct mt-2">' + SS.num(r.percentage).toFixed(1) + '%</div>' +
+        '<div class="mt-1">' + SS.gradeBadge(r.grade) + '</div>' +
+        '</div>';
+    }).join('');
+
+    /* ---- (b) Recently declared table (max 20) ---- */
+    var recent = results.slice().sort(function (a, b) { return String(b.declaredAt || '').localeCompare(String(a.declaredAt || '')); }).slice(0, 20);
+    var rows = recent.map(function (r) {
+      return '<tr>' +
+        '<td><b>' + SS.esc(r.studentName) + '</b></td>' +
+        '<td>' + SS.esc(r.courseName || '—') + '</td>' +
+        '<td>' + SS.esc(r.examName || '—') + '</td>' +
+        '<td style="font-weight:700">' + SS.num(r.percentage).toFixed(1) + '%</td>' +
+        '<td>' + SS.gradeBadge(r.grade) + '</td>' +
+        '<td>' + SS.statusBadge(r.status) + '</td>' +
+        '<td class="text-muted" style="white-space:nowrap">' + SS.dateFmt(r.declaredAt) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    wrap.innerHTML =
+      '<section aria-labelledby="topPerformersHead">' +
+        '<div class="section-head" style="margin-bottom:30px">' +
+          '<span class="kicker"><i class="fa-solid fa-trophy"></i> Top Performers</span>' +
+          '<h2 id="topPerformersHead" style="font-size:1.5rem">Our Session Toppers</h2>' +
+          '<p>Highest scorers across recently declared examinations — congratulations!</p>' +
+        '</div>' +
+        '<div class="grid-3">' + topHTML + '</div>' +
+      '</section>' +
+
+      '<section class="mt-6" aria-labelledby="recentResultsHead">' +
+        '<h2 id="recentResultsHead" style="font-size:1.4rem;margin-bottom:16px"><i class="fa-solid fa-clipboard-list text-accent" style="margin-right:10px"></i>Recently Declared Results</h2>' +
+        '<div class="table-wrap">' +
+          '<table class="data-table">' +
+            '<thead><tr><th>Student Name</th><th>Course</th><th>Examination</th><th>Percentage</th><th>Grade</th><th>Status</th><th>Declared On</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<p class="form-hint mt-2"><i class="fa-solid fa-circle-info"></i> Showing latest ' + recent.length + ' declared results. Use the verification page to search your own result.</p>' +
+      '</section>' +
+
+      '<section class="mt-5">' +
+        '<div class="card verify-cta" data-aos="zoom-in">' +
+          '<div class="flex between wrap gap-2">' +
+            '<div class="flex gap-3">' +
+              '<span class="stat-icon"><i class="fa-solid fa-magnifying-glass"></i></span>' +
+              '<div><b style="font-family:var(--font-head);font-size:1.08rem">Check Your Own Result</b>' +
+              '<div style="font-size:.88rem;opacity:.85;margin-top:3px">Search by Roll Number or Registration Number — also verify certificates online.</div></div>' +
+            '</div>' +
+            '<a class="btn btn-light" href="result-verification.html"><i class="fa-solid fa-shield-halved"></i> Verify Now</a>' +
+          '</div>' +
+        '</div>' +
+      '</section>';
+
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  } catch (e) {
+    console.error(e);
+    wrap.innerHTML = SS.empty('fa-triangle-exclamation', 'Could not load results. Please refresh the page.');
+    SS.toast(e.message || 'Failed to load results', 'error');
+  }
+});
+</script>
+</body>
+</html>

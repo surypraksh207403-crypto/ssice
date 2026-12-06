@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login | SSICE Portal</title>
+<meta name="description" content="Login to SSICE portals — Admin Panel, Student Portal and Parent Portal of S.S. Institute of Computer Education, Kasganj.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .role-card .role-go{margin-top:8px;font-weight:700;font-size:.86rem;color:var(--primary);display:inline-flex;align-items:center;gap:7px}
+  .role-card:hover .role-go i{transform:translateX(4px)}
+  .role-go i{transition:transform .2s}
+  .login-hint{background:rgba(108,59,255,.07);border:1px dashed rgba(108,59,255,.35);border-radius:14px;padding:14px 18px;font-size:.85rem;color:var(--text-muted);max-width:640px;margin:26px auto 0;display:flex;gap:12px;align-items:flex-start}
+  .login-hint i{color:var(--primary);margin-top:3px}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <section class="section" style="padding:64px 0 84px">
+    <div class="container" style="max-width:920px">
+      <div style="text-align:center" data-aos="fade-up">
+        <img src="assets/img/logo.svg" alt="SSICE Logo" style="width:80px;height:80px;border-radius:20px;box-shadow:var(--glow)" onerror="this.style.display='none'">
+        <h1 style="font-size:clamp(1.7rem,3.5vw,2.3rem);margin:18px 0 8px">Login to <span class="grad-text">SSICE Portal</span></h1>
+        <p class="text-muted" style="max-width:520px;margin:0 auto">Choose how you want to continue. Every portal is secure and personalised — students, parents and administrators each see only what belongs to them.</p>
+      </div>
+
+      <div class="role-grid" data-aos="fade-up" data-aos-delay="80">
+        <a class="role-card" href="admin/login.html" aria-label="Login to Admin Panel">
+          <span class="role-icon"><i class="fa-solid fa-user-shield"></i></span>
+          <h3>Admin Panel</h3>
+          <p>Manage institute — admissions, students, fees, exams, results and faculty.</p>
+          <span class="role-go">Continue <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+        <a class="role-card" href="student/login.html" aria-label="Login to Student Portal">
+          <span class="role-icon"><i class="fa-solid fa-graduation-cap"></i></span>
+          <h3>Student Portal</h3>
+          <p>My courses, results, attendance, fees and study material — all in one place.</p>
+          <span class="role-go">Continue <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+        <a class="role-card" href="parent/login.html" aria-label="Login to Parent Portal">
+          <span class="role-icon"><i class="fa-solid fa-users"></i></span>
+          <h3>Parent Portal</h3>
+          <p>Track your child — attendance, fee payments, exam results and progress.</p>
+          <span class="role-go">Continue <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+      </div>
+
+      <div class="login-hint" data-aos="fade-up" data-aos-delay="140">
+        <i class="fa-solid fa-circle-info"></i>
+        <span><b>First time here?</b> Student and parent login accounts are created by the SSICE office at the time of admission. If you have trouble logging in, call <a href="tel:+917983376963">+91 79833 76963</a> (Mon–Sat, 8:00 AM – 6:00 PM).</span>
+      </div>
+
+      <div class="text-center mt-4">
+        <a href="index.html" style="font-weight:600;font-size:.92rem"><i class="fa-solid fa-arrow-left" style="margin-right:8px"></i>Back to Website</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  if (typeof AOS !== 'undefined') AOS.refreshHard();
+});
+</script>
+</body>
+</html>

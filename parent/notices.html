@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notices | SSICE Parent</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="notices">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Notices</h1>
+          <p>Announcements from SSICE for parents — pinned notices first</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-bar" style="flex:1;max-width:420px">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="input" type="search" id="noticeSearch" placeholder="Search notices…" aria-label="Search notices">
+        </div>
+        <div class="spacer"></div>
+        <span class="text-muted" id="noticeCount" style="font-size:.82rem"></span>
+      </div>
+
+      <div id="noticesList">
+        <div class="spinner-wrap"><div class="spinner"></div><span>Loading notices…</span></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/parent.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['parent'], 'login.html');
+  if (!user) return;
+
+  var listEl = document.getElementById('noticesList');
+  var countEl = document.getElementById('noticeCount');
+  var searchEl = document.getElementById('noticeSearch');
+
+  var all = [];
+  try { all = await SSDB.list('notices'); } catch (e) { all = []; }
+
+  /* audience: parents | all | public, active only */
+  var vis = all.filter(function (n) {
+    return n.active !== false && ['parents', 'all', 'public'].indexOf(n.audience) !== -1;
+  });
+  /* pinned first, then newest date, then newest createdAt */
+  vis.sort(function (a, b) {
+    if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+    var d = String(b.date || '').localeCompare(String(a.date || ''));
+    if (d !== 0) return d;
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+  });
+
+  var MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dateParts(iso) {
+    if (!iso) return { d: '—', m: '' };
+    var dt = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
+    if (isNaN(dt)) return { d: '—', m: '' };
+    return { d: dt.getDate(), m: MONS[dt.getMonth()] || '' };
+  }
+
+  function render(q) {
+    q = (q || '').trim().toLowerCase();
+    var rows = !q ? vis : vis.filter(function (n) {
+      return (String(n.title || '') + ' ' + String(n.content || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    countEl.textContent = 'Showing ' + rows.length + ' of ' + vis.length + ' notice' + (vis.length === 1 ? '' : 's');
+
+    listEl.innerHTML = rows.length ? rows.map(function (n) {
+      var dp = dateParts(n.date || n.createdAt);
+      return `
+        <article class="notice-card${n.pinned ? ' pinned' : ''}">
+          <div class="notice-date"><div class="nd-day">${SS.esc(dp.d)}</div><div class="nd-mon">${SS.esc(dp.m)}</div></div>
+          <div class="notice-body">
+            <h3>${SS.esc(n.title || 'Untitled notice')}</h3>
+            ${n.content ? '<p>' + SS.nl2br(n.content) + '</p>' : ''}
+            <div class="notice-meta">
+              ${n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> Pinned</span>' : ''}
+              ${SS.statusBadge(n.audience || '—')}
+              <span class="badge badge-muted"><i class="fa-solid fa-calendar"></i> ${SS.dateFmt(n.date || n.createdAt)}</span>
+            </div>
+          </div>
+        </article>`;
+    }).join('') : SS.empty(q ? 'fa-magnifying-glass' : 'fa-bullhorn',
+      q ? 'No notices match your search' : 'No notices for parents right now');
+  }
+
+  searchEl.addEventListener('input', SS.debounce(function () { render(searchEl.value); }, 200));
+  render('');
+});
+</script>
+</body>
+</html>

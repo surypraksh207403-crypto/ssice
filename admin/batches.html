@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batches | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="batches">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Batch Management</h1>
+          <p>Group students into batches with timings and capacity</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-primary btn-sm" id="addBtn"><i class="fa-solid fa-plus"></i> Add Batch</button>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <select class="select" id="courseFilter" style="min-width:190px" aria-label="Filter batches by course">
+            <option value="">All Courses</option>
+          </select>
+          <div class="spacer"></div>
+          <span class="text-muted" style="font-size:.82rem" id="countInfo"></span>
+        </div>
+        <div class="table-wrap" style="max-height:620px">
+          <table class="data-table" style="min-width:780px">
+            <thead><tr>
+              <th>Batch Name</th><th>Course</th><th>Timing</th><th>Start Date</th><th>Capacity</th><th>Enrolled</th><th>Status</th>
+              <th style="text-align:right">Actions</th>
+            </tr></thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var batches = [], courses = [], students = [];
+  var state = { courseId: '' };
+  var editingId = null;
+
+  /* ---------- helpers ---------- */
+  function courseById(id) { return courses.find(function (c) { return c.id === id; }) || null; }
+  function enrolledCount(batchId) { return students.filter(function (s) { return s.batchId === batchId; }).length; }
+
+  /* SS.confirm resolves false before its Yes-handler runs (onClose order) —
+     identical UI via SS.modal, correct promise semantics. */
+  function confirmDlg(message, title) {
+    return new Promise(function (resolve) {
+      var done = false;
+      SS.modal({
+        title: title || 'Please Confirm', size: 'sm',
+        body: '<div style="display:flex;gap:14px;align-items:flex-start">' +
+          '<i class="fa-solid fa-circle-exclamation" style="font-size:1.6rem;color:var(--warn);margin-top:2px"></i>' +
+          '<p style="font-weight:500">' + SS.esc(message) + '</p></div>',
+        actions: [
+          { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { done = true; resolve(false); close(); } },
+          { label: 'Yes, Continue', cls: 'btn-danger', icon: 'fa-check', onClick: function (close) { done = true; resolve(true); close(); } }
+        ],
+        onClose: function () { if (!done) resolve(false); }
+      });
+    });
+  }
+
+  /* ---------- data ---------- */
+  async function load() {
+    var res = await Promise.all([SSDB.list('batches'), SSDB.list('courses'), SSDB.list('students')]);
+    batches = res[0];
+    courses = res[1];
+    students = res[2];
+    fillCourseFilter();
+    renderTable();
+  }
+
+  function fillCourseFilter() {
+    var sel = document.getElementById('courseFilter');
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">All Courses</option>' + courses.map(function (c) {
+      return '<option value="' + c.id + '">' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + '</option>';
+    }).join('');
+    if (cur && courses.some(function (c) { return c.id === cur; })) sel.value = cur;
+  }
+
+  /* ---------- table ---------- */
+  function renderTable() {
+    var rows = batches.filter(function (b) {
+      return !state.courseId || b.courseId === state.courseId;
+    });
+    document.getElementById('batchBody').innerHTML = rows.length ? rows.map(function (b) {
+      var c = courseById(b.courseId);
+      var count = enrolledCount(b.id);
+      var cap = SS.num(b.capacity);
+      var pct = cap ? Math.min(100, Math.round(count / cap * 100)) : 0;
+      return '<tr>' +
+        '<td><b>' + SS.esc(b.name || '—') + '</b></td>' +
+        '<td>' + SS.esc(c ? (c.code || c.name) : '—') + '</td>' +
+        '<td>' + SS.esc(b.timing || '—') + '</td>' +
+        '<td class="text-muted">' + SS.esc(b.startDate ? SS.dateFmt(b.startDate) : '—') + '</td>' +
+        '<td>' + (cap ? cap : '—') + '</td>' +
+        '<td><div style="min-width:130px"><b>' + count + '</b>' + (cap ? ' <span class="text-muted">/ ' + cap + '</span>' : '') +
+          '<div class="progress" style="margin-top:6px"><div class="progress-bar' + (pct >= 90 ? ' bar-danger' : pct >= 75 ? ' bar-success' : '') + '" style="width:' + pct + '%"></div></div></div></td>' +
+        '<td>' + SS.statusBadge(b.active === false ? 'inactive' : 'active') + '</td>' +
+        '<td><div class="table-actions" style="justify-content:flex-end">' +
+          '<button class="btn btn-ghost btn-icon" data-act="edit" data-id="' + b.id + '" title="Edit" aria-label="Edit batch"><i class="fa-solid fa-pen"></i></button>' +
+          '<button class="btn btn-danger btn-icon" data-act="del" data-id="' + b.id + '" title="Delete" aria-label="Delete batch"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('') : '<tr><td colspan="8">' + SS.empty('fa-layer-group', 'No batches yet — add your first batch') + '</td></tr>';
+    document.getElementById('countInfo').textContent = rows.length + ' of ' + batches.length + ' batches';
+  }
+
+  /* ---------- add / edit modal ---------- */
+  function openForm(id) {
+    editingId = id || null;
+    var existing = id ? batches.find(function (b) { return b.id === id; }) : null;
+    var m = SS.modal({
+      title: existing ? 'Edit Batch — ' + (existing.name || '') : 'Add New Batch',
+      size: 'lg',
+      body: '<form id="batchForm" class="form-grid" novalidate>' +
+        '<div class="form-group full"><label>Batch Name <span class="required">*</span></label><input class="input" name="name" placeholder="ADCA Morning 2025" value="' + SS.esc(existing ? existing.name : '') + '"></div>' +
+        '<div class="form-group"><label>Course <span class="required">*</span></label><select class="select" name="courseId">' +
+          '<option value="">— Select course —</option>' +
+          courses.map(function (c) {
+            return '<option value="' + c.id + '"' + (existing && existing.courseId === c.id ? ' selected' : '') + '>' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + '</option>';
+          }).join('') +
+        '</select></div>' +
+        '<div class="form-group"><label>Start Date</label><input class="input" type="date" name="startDate" value="' + SS.esc(existing ? (existing.startDate || '') : '') + '"></div>' +
+        '<div class="form-group"><label>Timing</label><input class="input" name="timing" placeholder="08:00 AM - 10:00 AM" value="' + SS.esc(existing ? (existing.timing || '') : '') + '"></div>' +
+        '<div class="form-group"><label>Capacity</label><input class="input" type="number" name="capacity" min="1" placeholder="30" value="' + (existing ? SS.esc(existing.capacity) : '30') + '"></div>' +
+        '<div class="form-group full"><label class="flex gap-2" style="cursor:pointer;font-weight:600;font-size:.9rem">' +
+          '<input type="checkbox" name="bActive" style="width:18px;height:18px;accent-color:#6C3BFF"' + (!existing || existing.active !== false ? ' checked' : '') + '> Batch is active</label>' +
+        '</div>' +
+      '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: existing ? 'Update Batch' : 'Save Batch', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { saveBatch(close, m.modal); } }
+      ]
+    });
+    var form = m.modal.querySelector('#batchForm');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+  }
+
+  async function saveBatch(close, modal) {
+    var form = modal.querySelector('#batchForm');
+    var data = SS.serializeForm(form);
+    if (!data.name) { SS.toast('Batch name is required', 'error'); return; }
+    if (!data.courseId) { SS.toast('Please select a course', 'error'); return; }
+    var rec = {
+      name: data.name,
+      courseId: data.courseId,
+      startDate: data.startDate || '',
+      timing: data.timing || '',
+      capacity: SS.num(data.capacity) || 30,
+      active: !!form.querySelector('[name="bActive"]').checked
+    };
+    try {
+      if (editingId) {
+        await SSDB.update('batches/' + editingId, rec);
+        SS.toast('Batch updated — ' + rec.name, 'success');
+        SS.audit(user, 'update batch', rec.name);
+      } else {
+        rec.createdAt = new Date().toISOString();
+        await SSDB.push('batches', rec);
+        SS.toast('Batch added — ' + rec.name, 'success');
+        SS.audit(user, 'create batch', rec.name);
+      }
+      close();
+      await load();
+    } catch (e) {
+      SS.toast('Save failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- delete ---------- */
+  async function delBatch(id) {
+    var b = batches.find(function (x) { return x.id === id; });
+    if (!b) return;
+    var count = enrolledCount(id);
+    if (count > 0) {
+      SS.toast('Cannot delete "' + (b.name || '') + '" — ' + count + ' student' + (count === 1 ? ' is' : 's are') + ' assigned to this batch. Reassign them first.', 'error');
+      return;
+    }
+    var ok = await confirmDlg('Delete batch "' + (b.name || '') + '"? This cannot be undone.', 'Delete Batch');
+    if (!ok) return;
+    try {
+      await SSDB.remove('batches/' + id);
+      SS.toast('Batch deleted — ' + (b.name || ''), 'success');
+      SS.audit(user, 'delete batch', b.name || '');
+      await load();
+    } catch (e) {
+      SS.toast('Delete failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  document.getElementById('courseFilter').addEventListener('change', function (e) {
+    state.courseId = e.target.value;
+    renderTable();
+  });
+
+  document.getElementById('addBtn').addEventListener('click', function () { openForm(null); });
+
+  document.getElementById('batchBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    if (act === 'edit') openForm(id);
+    else if (act === 'del') delBatch(id);
+  });
+
+  /* ---------- boot ---------- */
+  document.getElementById('batchBody').innerHTML = '<tr><td colspan="8">' + SS.skeletonRows(6, 8) + '</td></tr>';
+  load().catch(function (e) {
+    SS.toast('Failed to load batches: ' + (e.message || 'unknown error'), 'error');
+    document.getElementById('batchBody').innerHTML = '<tr><td colspan="8">' + SS.empty('fa-triangle-exclamation', 'Could not load batches') + '</td></tr>';
+  });
+});
+</script>
+</body>
+</html>

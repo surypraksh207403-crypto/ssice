@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notices | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="notices">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Notices</h1>
+          <p>Announcements shown on the website and in student / parent portals</p>
+        </div>
+        <button class="btn btn-primary" id="addBtn"><i class="fa-solid fa-plus"></i> Add Notice</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="flex gap-2 wrap" id="audChips" role="group" aria-label="Filter by audience">
+          <button class="chip active" data-aud="">All</button>
+          <button class="chip" data-aud="public">Public</button>
+          <button class="chip" data-aud="students">Students</button>
+          <button class="chip" data-aud="parents">Parents</button>
+          <button class="chip" data-aud="all">Everyone</button>
+        </div>
+        <div class="search-bar" style="flex:1;min-width:220px;max-width:340px">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="input" id="searchInput" placeholder="Search notices…" aria-label="Search notices">
+        </div>
+      </div>
+
+      <div id="noticeList"></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var notices = [];
+  var audFilter = '', query = '';
+  var listEl = document.getElementById('noticeList');
+
+  async function load() {
+    listEl.innerHTML = SS.spinnerWrap('Loading notices…');
+    try {
+      notices = await SSDB.list('notices');
+      render();
+    } catch (e) {
+      listEl.innerHTML = SS.empty('fa-triangle-exclamation', 'Failed to load notices: ' + e.message);
+    }
+  }
+
+  function filtered() {
+    var q = query.toLowerCase();
+    return notices.filter(function (n) {
+      if (audFilter && n.audience !== audFilter) return false;
+      if (q && (String(n.title || '') + ' ' + String(n.content || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) {
+      if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+      return String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''));
+    });
+  }
+
+  function dateBox(n) {
+    var raw = n.date || n.createdAt || '';
+    var d = new Date(String(raw).length === 10 ? raw + 'T00:00:00' : raw);
+    if (isNaN(d)) return '<div class="notice-date"><div class="nd-day">—</div><div class="nd-mon"></div></div>';
+    return '<div class="notice-date"><div class="nd-day">' + d.getDate() + '</div><div class="nd-mon">' + MONS[d.getMonth()] + '</div></div>';
+  }
+
+  function render() {
+    var rows = filtered();
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="data-card">' + SS.empty('fa-bullhorn', 'No notices found') + '</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map(function (n) {
+      var activeBadge = n.active === false
+        ? '<span class="badge badge-danger"><i class="fa-solid fa-eye-slash"></i> HIDDEN</span>'
+        : '<span class="badge badge-success"><i class="fa-solid fa-eye"></i> ACTIVE</span>';
+      return '<div class="notice-card' + (n.pinned ? ' pinned' : '') + '">' +
+        dateBox(n) +
+        '<div class="notice-body" style="flex:1;min-width:0">' +
+          '<h3>' + SS.esc(n.title) + '</h3>' +
+          '<p>' + SS.nl2br(n.content || '') + '</p>' +
+          '<div class="notice-meta">' +
+            SS.statusBadge(n.audience || 'public') +
+            (n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> PINNED</span>' : '') +
+            activeBadge +
+            '<span class="badge badge-muted"><i class="fa-solid fa-calendar"></i> ' + SS.dateFmt(n.date || n.createdAt) + '</span>' +
+          '</div>' +
+          '<div class="flex gap-2 mt-3">' +
+            '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + SS.esc(n.id) + '"><i class="fa-solid fa-pen"></i> Edit</button>' +
+            '<button class="btn btn-danger btn-sm" data-act="del" data-id="' + SS.esc(n.id) + '"><i class="fa-solid fa-trash"></i> Delete</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  listEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var n = notices.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+    if (!n) return;
+    if (btn.getAttribute('data-act') === 'edit') openModal(n);
+    else delNotice(n);
+  });
+
+  async function delNotice(n) {
+    var ok = await SS.confirm('Delete notice "' + n.title + '"?', 'Delete Notice');
+    if (!ok) return;
+    try {
+      await SSDB.remove('notices/' + n.id);
+      SS.toast('Notice deleted', 'success');
+      SS.audit(user, 'delete notice', n.title || n.id);
+      load();
+    } catch (e) { SS.toast(e.message || 'Delete failed', 'error'); }
+  }
+
+  function openModal(n) {
+    var editing = !!n;
+    var mobj = SS.modal({
+      title: editing ? 'Edit Notice' : 'Add Notice',
+      size: 'lg',
+      body:
+        '<form id="noticeForm" novalidate>' +
+        '<div class="form-group"><label>Title <span class="required">*</span></label>' +
+          '<input class="input" id="nTitle" placeholder="e.g. Diwali Holiday Notice"></div>' +
+        '<div class="form-group"><label>Content <span class="required">*</span></label>' +
+          '<textarea class="textarea" id="nContent" rows="5" placeholder="Write the full notice here…"></textarea></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Audience</label><select class="select" id="nAudience">' +
+            '<option value="public">Public (website)</option>' +
+            '<option value="students">Students</option>' +
+            '<option value="parents">Parents</option>' +
+            '<option value="all">Everyone</option>' +
+          '</select></div>' +
+          '<div class="form-group"><label>Date</label><input type="date" class="input" id="nDate"></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer">' +
+            '<input type="checkbox" id="nPinned" style="width:18px;height:18px;accent-color:var(--primary)"> Pinned to top</label></div>' +
+          '<div class="form-group"><label style="display:flex;align-items:center;gap:10px;cursor:pointer">' +
+            '<input type="checkbox" id="nActive" style="width:18px;height:18px;accent-color:var(--primary)"> Active (visible)</label></div>' +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: editing ? 'Save Changes' : 'Publish Notice', cls: 'btn-primary', icon: 'fa-bullhorn', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal, close = mobj.close;
+    var elTitle = root.querySelector('#nTitle'), elContent = root.querySelector('#nContent'),
+        elAud = root.querySelector('#nAudience'), elDate = root.querySelector('#nDate'),
+        elPin = root.querySelector('#nPinned'), elAct = root.querySelector('#nActive');
+
+    if (editing) {
+      elTitle.value = n.title || '';
+      elContent.value = n.content || '';
+      elAud.value = n.audience || 'public';
+      elDate.value = n.date || SS.today();
+      elPin.checked = !!n.pinned;
+      elAct.checked = n.active !== false;
+    } else {
+      elDate.value = SS.today();
+      elAud.value = 'public';
+      elAct.checked = true;
+    }
+
+    function save(closeFn) {
+      var title = elTitle.value.trim(), content = elContent.value.trim();
+      if (!title) { SS.toast('Title is required', 'error'); elTitle.focus(); return; }
+      if (!content) { SS.toast('Content is required', 'error'); elContent.focus(); return; }
+      var rec = {
+        title: title,
+        content: content,
+        audience: elAud.value,
+        date: elDate.value || SS.today(),
+        pinned: elPin.checked,
+        active: elAct.checked,
+        createdAt: editing && n.createdAt ? n.createdAt : new Date().toISOString()
+      };
+      var after = function () {
+        SS.toast(editing ? 'Notice updated' : 'Notice published', 'success');
+        SS.audit(user, editing ? 'update notice' : 'create notice', title);
+        closeFn();
+        load();
+      };
+      var fail = function (e) { SS.toast(e.message || 'Could not save notice', 'error'); };
+      if (editing) SSDB.update('notices/' + n.id, rec).then(after).catch(fail);
+      else SSDB.push('notices', rec).then(after).catch(fail);
+    }
+    root.querySelector('#noticeForm').addEventListener('submit', function (e) { e.preventDefault(); save(close); });
+  }
+
+  document.getElementById('audChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+    chip.classList.add('active');
+    audFilter = chip.getAttribute('data-aud') || '';
+    render();
+  });
+  document.getElementById('searchInput').addEventListener('input', SS.debounce(function () {
+    query = this.value.trim();
+    render();
+  }, 250));
+  document.getElementById('addBtn').addEventListener('click', function () { openModal(null); });
+
+  load();
+});
+</script>
+</body>
+</html>

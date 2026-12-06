@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Certificates | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.cert-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.cert-card{position:relative;border:2px solid var(--border);border-top:4px solid var(--primary);border-radius:18px;background:var(--surface);padding:26px 20px 20px;text-align:center;box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}
+.cert-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+.cert-seal{width:62px;height:62px;border-radius:50%;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 12px;box-shadow:var(--glow)}
+.cert-no{font-size:.72rem;font-weight:700;letter-spacing:.1em;color:var(--text-muted);text-transform:uppercase}
+.cert-card h3{font-family:var(--font-head);font-size:1.05rem;margin:8px 0 4px}
+.cert-course{font-size:.85rem;color:var(--text-muted)}
+.cert-meta{font-size:.78rem;color:var(--text-muted);margin-top:6px}
+.cert-grade{margin:12px 0 16px}
+</style>
+</head>
+<body data-page="certificates">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Certificates</h1>
+          <p>Course completion certificates issued to you</p>
+        </div>
+      </div>
+
+      <div id="certArea"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+  const area = document.getElementById('certArea');
+
+  let certs = [];
+  try { certs = await SSDB.list('certificates'); } catch (e) { /* empty state below */ }
+
+  const mine = certs
+    .filter(c => c.studentId === user.refId)
+    .sort((a, b) => String(b.issueDate || b.createdAt || '').localeCompare(String(a.issueDate || a.createdAt || '')));
+
+  if (!mine.length) {
+    area.innerHTML = '<div class="data-card">' + SS.empty('fa-certificate', 'Certificates appear after course completion — keep working towards it!') + '</div>';
+    return;
+  }
+
+  area.innerHTML = '<div class="cert-grid">' + mine.map(c =>
+    '<div class="cert-card">' +
+    '<div class="cert-seal"><i class="fa-solid fa-award"></i></div>' +
+    '<div class="cert-no">' + SS.esc(c.certNo || 'CERTIFICATE') + '</div>' +
+    '<h3>' + SS.esc(c.courseName || 'Course') + '</h3>' +
+    '<div class="cert-course">awarded to ' + SS.esc(c.studentName || '') + '</div>' +
+    '<div class="cert-meta">Completed on ' + (c.completionDate ? SS.dateFmt(c.completionDate) : '—') +
+    (c.issueDate ? ' · Issued ' + SS.dateFmt(c.issueDate) : '') + '</div>' +
+    '<div class="cert-grade">' + SS.gradeBadge(c.grade || '') + '</div>' +
+    '<a class="btn btn-primary btn-sm btn-block" href="../print/certificate.html?cid=' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" aria-label="Print certificate ' + SS.esc(c.certNo || '') + '"><i class="fa-solid fa-print"></i> Print / Download PDF</a>' +
+    '</div>'
+  ).join('') + '</div>';
+});
+</script>
+</body>
+</html>

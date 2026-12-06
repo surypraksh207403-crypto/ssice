@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Material | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.mat-icon{width:40px;height:40px;min-width:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1rem}
+.mat-title{font-weight:700;font-size:.9rem}
+.mat-desc{font-size:.76rem;color:var(--text-muted);max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.mat-desc{white-space:normal}}
+.chip-bar{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body data-page="study-material">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Study Material</h1>
+          <p>Notes, PDFs, assignments &amp; videos shared for your course</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="chip-bar" id="typeChips"></div>
+      </div>
+
+      <div class="data-card">
+        <div class="table-wrap">
+          <table class="data-table" id="matTable">
+            <thead><tr><th>Type</th><th>Material</th><th>Course</th><th>Size</th><th>Uploaded</th><th>Action</th></tr></thead>
+            <tbody><tr><td colspan="6"><div class="spinner-wrap"><div class="spinner"></div></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  const TYPE_META = {
+    pdf: { icon: 'fa-file-pdf', color: '#DC2626', bg: 'rgba(220,38,38,.12)', label: 'PDF' },
+    notes: { icon: 'fa-book-open', color: '#6C3BFF', bg: 'rgba(108,59,255,.12)', label: 'Notes' },
+    assignment: { icon: 'fa-pen-to-square', color: '#D97706', bg: 'rgba(217,119,6,.14)', label: 'Assignment' },
+    image: { icon: 'fa-file-image', color: '#0E9F9F', bg: 'rgba(14,159,159,.14)', label: 'Image' },
+    video: { icon: 'fa-file-video', color: '#DB2777', bg: 'rgba(219,39,119,.12)', label: 'Video' },
+    'question-paper': { icon: 'fa-clipboard-question', color: '#2563EB', bg: 'rgba(37,99,235,.12)', label: 'Question Paper' },
+    syllabus: { icon: 'fa-list-check', color: '#16A34A', bg: 'rgba(22,163,74,.12)', label: 'Syllabus' }
+  };
+  const meta = (t) => TYPE_META[String(t || '').toLowerCase()] || { icon: 'fa-file', color: '#6B6580', bg: 'rgba(107,101,128,.12)', label: String(t || 'File') };
+
+  function sizeFmt(n) {
+    const b = SS.num(n);
+    if (!b) return '—';
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+
+  let materials = [], courses = [];
+  try { [materials, courses] = await Promise.all([SSDB.list('studyMaterials'), SSDB.list('courses')]); } catch (e) { /* empty state below */ }
+
+  const mine = materials.filter(m => m.courseId === me.courseId || m.courseId === 'all')
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const courseName = (id) => {
+    if (id === 'all') return 'All Courses';
+    const c = courses.find(x => x.id === id);
+    return c ? c.name : (id || '—');
+  };
+
+  let typeFilter = 'all';
+
+  function renderChips() {
+    const types = [];
+    mine.forEach(m => { const t = String(m.type || 'file'); if (types.indexOf(t) === -1) types.push(t); });
+    let html = '<button class="chip' + (typeFilter === 'all' ? ' active' : '') + '" data-type="all">All (' + mine.length + ')</button>';
+    types.forEach(t => {
+      const n = mine.filter(m => String(m.type || 'file') === t).length;
+      html += '<button class="chip' + (typeFilter === t ? ' active' : '') + '" data-type="' + SS.esc(t) + '">' + SS.esc(meta(t).label) + ' (' + n + ')</button>';
+    });
+    document.getElementById('typeChips').innerHTML = html;
+    document.querySelectorAll('#typeChips .chip').forEach(ch =>
+      ch.addEventListener('click', () => { typeFilter = ch.getAttribute('data-type'); render(); }));
+  }
+
+  function actionHtml(m) {
+    if (m.fileData) {
+      return '<a class="btn btn-primary btn-sm" download="' + SS.esc(m.fileName || m.title || 'material') + '" href="' + SS.esc(m.fileData) + '" aria-label="Download ' + SS.esc(m.title || 'material') + '"><i class="fa-solid fa-download"></i> Download</a>';
+    }
+    if (m.url) {
+      return '<a class="btn btn-ghost btn-sm" href="' + SS.esc(m.url) + '" target="_blank" rel="noopener" aria-label="Open ' + SS.esc(m.title || 'material') + '"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open</a>';
+    }
+    return '<span class="text-muted" style="font-size:.78rem">No file attached</span>';
+  }
+
+  function render() {
+    const rows = typeFilter === 'all' ? mine : mine.filter(m => String(m.type || 'file') === typeFilter);
+    document.querySelector('#matTable tbody').innerHTML = rows.length ? rows.map(m => {
+      const tm = meta(m.type);
+      return '<tr>' +
+        '<td><div class="mat-icon" style="background:' + tm.bg + ';color:' + tm.color + '" title="' + SS.esc(tm.label) + '"><i class="fa-solid ' + tm.icon + '"></i></div></td>' +
+        '<td><div class="mat-title">' + SS.esc(m.title || 'Untitled') + '</div>' +
+        '<div class="mat-desc">' + SS.esc(m.description || '') + '</div></td>' +
+        '<td><span class="badge ' + (m.courseId === 'all' ? 'badge-info' : 'badge-primary') + '">' + SS.esc(courseName(m.courseId)) + '</span></td>' +
+        '<td class="text-muted">' + sizeFmt(m.size) + '</td>' +
+        '<td class="text-muted">' + SS.dateFmt(m.createdAt) + '</td>' +
+        '<td>' + actionHtml(m) + '</td>' +
+        '</tr>';
+    }).join('') : '<tr><td colspan="6">' + SS.empty('fa-folder-open', 'No study material available for your course yet — check back soon.') + '</td></tr>';
+  }
+
+  renderChips();
+  render();
+});
+</script>
+</body>
+</html>

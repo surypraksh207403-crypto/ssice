@@ -1,0 +1,135 @@
+/* ============================================================
+   SSICE — Admin / Student / Parent dashboard chrome
+   ============================================================ */
+.admin-body{background:var(--bg)}
+.sidebar-layout{display:flex;min-height:100vh}
+.sidebar{width:262px;min-width:262px;background:var(--grad-deep);color:#E4DDFA;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:500;transition:transform .25s}
+.sidebar::-webkit-scrollbar{width:5px}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25)}
+.sidebar-logo{display:flex;align-items:center;gap:12px;padding:20px 18px 14px}
+.sidebar-logo img{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14)}
+.sidebar-logo .name{font-family:var(--font-head);font-weight:800;font-size:1.02rem;color:#fff;line-height:1.15}
+.sidebar-logo .tag{font-size:.64rem;color:var(--accent);letter-spacing:.1em;text-transform:uppercase}
+.sidebar-nav{flex:1;padding:8px 12px 16px}
+.menu-label{font-size:.66rem;text-transform:uppercase;letter-spacing:.14em;color:rgba(228,221,250,.5);font-weight:700;padding:16px 12px 7px}
+.menu-link{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:#D9D2F2;font-weight:600;font-size:.88rem;margin-bottom:3px;transition:all .15s;position:relative}
+.menu-link i{width:20px;text-align:center;font-size:.95rem;opacity:.85}
+.menu-link:hover{background:rgba(255,255,255,.09);color:#fff}
+.menu-link.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
+.menu-link.active::after{content:"";position:absolute;right:10px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.sidebar-foot{padding:14px;border-top:1px solid rgba(255,255,255,.12)}
+.sidebar-user{display:flex;align-items:center;gap:11px;padding:10px;border-radius:12px;background:rgba(255,255,255,.08)}
+.sidebar-user .su-name{font-size:.85rem;font-weight:700;color:#fff;line-height:1.2}
+.sidebar-user .su-role{font-size:.7rem;color:var(--accent)}
+@media(max-width:1024px){
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-105%);box-shadow:var(--shadow-lg)}
+  .sidebar.open{transform:none}
+  .sidebar-backdrop{position:fixed;inset:0;background:rgba(16,10,32,.55);z-index:490;backdrop-filter:blur(3px)}
+}
+
+.main-area{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:400;display:flex;align-items:center;gap:14px;padding:14px 26px;background:rgba(255,255,255,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);min-height:66px}
+[data-theme="dark"] .topbar{background:rgba(26,17,48,.85)}
+.topbar .tb-title{font-family:var(--font-head);font-weight:700;font-size:1.06rem}
+.topbar .tb-sub{font-size:.75rem;color:var(--text-muted)}
+.topbar .spacer{flex:1}
+.tb-btn{width:42px;height:42px;min-width:42px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;position:relative}
+.tb-btn:hover{border-color:var(--primary);color:var(--primary)}
+.tb-btn .dot-badge{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--surface)}
+.tb-user{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:99px;border:1.5px solid var(--border);background:var(--surface);cursor:pointer}
+.tb-user .tu-name{font-size:.85rem;font-weight:700;line-height:1.1}
+.tb-user .tu-role{font-size:.68rem;color:var(--text-muted);text-align:left}
+@media(max-width:520px){.tb-user .tu-name,.tb-user .tu-role{display:none}.tb-user{padding:4px;gap:0}}
+.menu-pop{position:absolute;top:64px;right:26px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);padding:8px;min-width:190px;z-index:600;display:none;flex-direction:column;gap:2px}
+.menu-pop.open{display:flex}
+.menu-pop a,.menu-pop button{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;border:none;background:none;color:var(--text);font-weight:600;font-size:.86rem;cursor:pointer;text-align:left;width:100%}
+.menu-pop a:hover,.menu-pop button:hover{background:rgba(108,59,255,.09);color:var(--primary)}
+.menu-pop button.danger{color:var(--danger)}
+.menu-pop button.danger:hover{background:var(--danger-bg)}
+
+.page-content{padding:26px;flex:1;max-width:100%}
+@media(max-width:640px){.page-content{padding:16px}}
+
+/* dashboard stats */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:24px}
+@media(max-width:1200px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.stats-grid{grid-template-columns:1fr}}
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:22px}
+@media(max-width:1024px){.dash-grid{grid-template-columns:1fr}}
+.chart-box{position:relative;height:290px}
+.chart-box-sm{position:relative;height:240px}
+
+/* toggle sidebar btn (mobile) */
+.sidebar-toggle{display:none}
+@media(max-width:1024px){.sidebar-toggle{display:flex}}
+
+/* quick action tiles */
+.qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:768px){.qa-grid{grid-template-columns:repeat(2,1fr)}}
+.qa-tile{display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:18px;border-radius:16px;background:var(--surface);border:1.5px solid var(--border);font-weight:700;font-size:.88rem;cursor:pointer;transition:all .2s;color:var(--text)}
+.qa-tile i{width:44px;height:44px;border-radius:13px;background:rgba(108,59,255,.12);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+.qa-tile:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--shadow)}
+.qa-tile .qa-sub{font-weight:500;font-size:.75rem;color:var(--text-muted);text-transform:none}
+
+/* attendance grid picker */
+.att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.att-card{border:1.5px solid var(--border);border-radius:14px;padding:12px;display:flex;gap:11px;align-items:center;background:var(--surface)}
+.att-card .att-info{flex:1;min-width:0}
+.att-card .att-name{font-weight:700;font-size:.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-card .att-no{font-size:.7rem;color:var(--text-muted)}
+.att-status{display:flex;gap:4px}
+.att-status button{width:32px;height:32px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);cursor:pointer;font-size:.72rem;font-weight:800;color:var(--text-muted);transition:all .12s}
+.att-status button[data-v="P"].on{background:var(--success);border-color:var(--success);color:#fff}
+.att-status button[data-v="A"].on{background:var(--danger);border-color:var(--danger);color:#fff}
+.att-status button[data-v="L"].on{background:var(--warn);border-color:var(--warn);color:#fff}
+.att-status button[data-v="Lv"].on{background:var(--info);border-color:var(--info);color:#fff}
+
+/* exam marks entry */
+.marks-input{width:74px;min-height:40px;text-align:center;font-weight:700;border-radius:10px}
+
+/* exam runner (student online exam) */
+.exam-runner .q-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:24px;margin-bottom:18px}
+.exam-runner .opt{display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:13px;padding:13px 16px;margin-bottom:10px;cursor:pointer;transition:all .15s;font-weight:500}
+.exam-runner .opt:hover{border-color:var(--primary)}
+.exam-runner .opt.sel{border-color:var(--primary);background:rgba(108,59,255,.08);box-shadow:0 0 0 3px rgba(108,59,255,.15)}
+.exam-runner .opt .opt-key{width:32px;height:32px;min-width:32px;border-radius:9px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;text-transform:uppercase}
+.exam-runner .opt.sel .opt-key{background:var(--grad);color:#fff}
+.exam-timer{position:sticky;top:80px;z-index:50;display:flex;align-items:center;gap:10px;background:var(--grad);color:#fff;border-radius:14px;padding:10px 18px;font-family:var(--font-head);font-weight:800;box-shadow:var(--glow);width:fit-content;margin-left:auto}
+.exam-timer.warning{animation:pulse 1s infinite;background:linear-gradient(135deg,#DC2626,#F87171)}
+.q-nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:8px}
+.q-nav button{height:42px;border-radius:11px;border:1.5px solid var(--border);background:var(--surface);font-weight:800;cursor:pointer;color:var(--text-muted)}
+.q-nav button.answered{background:var(--grad);color:#fff;border-color:transparent}
+.q-nav button.current{outline:3px solid rgba(108,59,255,.4)}
+
+/* notice card */
+.notice-card{display:flex;gap:16px;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--surface);margin-bottom:14px}
+.notice-card.pinned{border-left:4px solid var(--primary)}
+.notice-date{min-width:62px;text-align:center;background:var(--surface-2);border-radius:12px;padding:8px 4px;align-self:flex-start}
+.notice-date .nd-day{font-family:var(--font-head);font-weight:800;font-size:1.2rem;color:var(--primary);line-height:1}
+.notice-date .nd-mon{font-size:.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em}
+.notice-body h3{font-size:1rem;margin-bottom:5px}
+.notice-body p{font-size:.88rem;color:var(--text-muted)}
+.notice-meta{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+
+/* fee receipt list items */
+.fee-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap}
+.fee-row:last-child{border-bottom:none}
+.fee-amount{font-family:var(--font-head);font-weight:800;color:var(--success)}
+
+/* profile */
+.profile-photo{width:110px;height:110px;border-radius:24px;overflow:hidden;background:var(--grad);display:flex;align-items:center;justify-content:center;color:#fff;font-size:2rem;font-family:var(--font-head);font-weight:800;box-shadow:var(--glow)}
+.profile-photo img{width:100%;height:100%;object-fit:cover}
+.detail-list{display:grid;grid-template-columns:1fr 1fr;gap:2px 24px}
+@media(max-width:640px){.detail-list{grid-template-columns:1fr}}
+.detail-list .dl-item{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);font-size:.89rem}
+.detail-list .dl-item .dl-k{color:var(--text-muted)}
+.detail-list .dl-item .dl-v{font-weight:600;text-align:right}
+
+/* report cards */
+.report-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+@media(max-width:900px){.report-kpis{grid-template-columns:repeat(2,1fr)}}
+
+/* settings */
+.settings-nav{display:flex;flex-direction:column;gap:6px;min-width:200px}
+.settings-nav button{display:flex;gap:10px;align-items:center;padding:12px 16px;border-radius:12px;border:none;background:none;font-weight:600;font-size:.88rem;color:var(--text-muted);cursor:pointer;text-align:left}
+.settings-nav button.active{background:rgba(108,59,255,.1);color:var(--primary)}

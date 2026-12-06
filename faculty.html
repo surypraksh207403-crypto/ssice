@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Our Faculty | SSICE Institute</title>
+<meta name="description" content="Meet the experienced, certified faculty of S.S. Institute of Computer Education (SSICE), Kasganj — dedicated teachers who make learning computers simple and enjoyable.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .hero.page-hero{padding:66px 0 58px}
+  .hero.page-hero .hero-title{font-size:clamp(1.9rem,3.8vw,2.7rem);margin:18px 0 12px}
+  .fac-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .fac-photo{width:92px;height:92px;border-radius:50%;overflow:hidden;background:var(--grad);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.8rem;font-weight:800;font-family:var(--font-head);box-shadow:var(--glow);margin-bottom:10px}
+  .fac-photo img{width:100%;height:100%;object-fit:cover}
+  .fac-card h3{font-size:1.02rem}
+  .fac-desig{color:var(--accent);font-size:.8rem;font-weight:700}
+  .fac-qual{font-size:.82rem;color:var(--text-muted)}
+  .fac-chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .fac-chips .chip{padding:4px 12px;font-size:.74rem;min-height:0;cursor:default;pointer-events:none}
+  .fac-links{display:flex;gap:10px;justify-content:center;margin-top:14px;border-top:1px dashed var(--border);padding-top:13px;width:100%}
+  .fac-links a{width:36px;height:36px;border-radius:10px;background:rgba(108,59,255,.1);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:.88rem;transition:all .18s}
+  .fac-links a:hover{background:var(--grad);color:#fff;transform:translateY(-2px)}
+  .skel-line{height:13px;border-radius:8px;margin-bottom:11px}
+  .join-card{background:var(--grad-deep);color:#fff;border:none;border-radius:20px}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <!-- ═══ PAGE HERO ═══ -->
+  <section class="hero page-hero">
+    <div class="floating-shape s1"></div>
+    <div class="floating-shape s2"></div>
+    <div class="floating-shape s3"></div>
+    <div class="container">
+      <div class="hero-content">
+        <span class="hero-badge"><span class="dot"></span> Certified &amp; Experienced Teachers</span>
+        <h1 class="hero-title">MEET OUR <span class="grad-text grad-light">EXPERT FACULTY</span></h1>
+        <p class="hero-sub">Dedicated instructors who make learning computers simple, practical and enjoyable — for beginners and advanced learners alike.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ FACULTY GRID ═══ -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker"><i class="fa-solid fa-chalkboard-user"></i> Our Team</span>
+        <h2>Teachers Who Genuinely Care</h2>
+        <p>Every faculty member at SSICE is chosen not just for qualifications, but for patience, clarity and passion for teaching.</p>
+      </div>
+      <div class="grid-4" id="facultyGrid" aria-live="polite"></div>
+
+      <div class="card join-card mt-5" data-aos="zoom-in">
+        <div class="flex between wrap gap-2">
+          <div class="flex gap-3">
+            <span class="stat-icon"><i class="fa-solid fa-user-plus"></i></span>
+            <div><b style="font-family:var(--font-head);font-size:1.05rem">Want to Teach at SSICE?</b>
+              <div style="font-size:.88rem;opacity:.85;margin-top:3px">We welcome visiting faculty for Tally, Excel, Typing and English communication. Send your resume today.</div></div>
+          </div>
+          <a class="btn btn-light btn-sm" href="mailto:office.ssice@gmail.com?subject=Faculty%20Application%20—%20SSICE"><i class="fa-solid fa-envelope"></i> Email Your Resume</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var grid = document.getElementById('facultyGrid');
+
+  function skeletons(n) {
+    var h = '';
+    for (var i = 0; i < n; i++) {
+      h += '<div class="card fac-card" aria-hidden="true">' +
+        '<div class="skeleton" style="width:92px;height:92px;border-radius:50%;margin:0 auto 10px"></div>' +
+        '<div class="skel-line skeleton" style="width:60%"></div>' +
+        '<div class="skel-line skeleton" style="width:45%"></div>' +
+        '<div class="skel-line skeleton" style="width:75%"></div>' +
+        '<div class="skel-line skeleton" style="width:52%;margin-bottom:0"></div>' +
+        '</div>';
+    }
+    return h;
+  }
+
+  function initials(name) {
+    return String(name || '?').trim().split(/\s+/).map(function (p) { return p[0] || ''; }).join('').slice(0, 2).toUpperCase();
+  }
+
+  grid.innerHTML = skeletons(4);
+
+  try {
+    var fac = await SSDB.list('faculty');
+    fac = fac.filter(function (f) { return f.active !== false; });
+
+    if (!fac.length) {
+      grid.innerHTML = SS.empty('fa-chalkboard-user', 'Faculty details coming soon. Please check back shortly.');
+      return;
+    }
+
+    grid.innerHTML = fac.map(function (f, i) {
+      var chips = String(f.specialization || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      var chipHTML = chips.length
+        ? '<div class="fac-chips">' + chips.slice(0, 4).map(function (s) { return '<span class="chip">' + SS.esc(s) + '</span>'; }).join('') + '</div>'
+        : '';
+      var photo = f.photo
+        ? '<div class="fac-photo"><img src="' + SS.esc(f.photo) + '" alt="' + SS.esc(f.name) + '" onerror="this.remove()"></div>'
+        : '<div class="fac-photo">' + SS.esc(initials(f.name)) + '</div>';
+      var emailLink = f.email
+        ? '<a href="mailto:' + SS.esc(f.email) + '" aria-label="Email ' + SS.esc(f.name) + '" title="Email"><i class="fa-solid fa-envelope"></i></a>'
+        : '';
+      var phoneLink = f.phone
+        ? '<a href="tel:' + SS.esc(String(f.phone).replace(/\s/g, '')) + '" aria-label="Call ' + SS.esc(f.name) + '" title="Call"><i class="fa-solid fa-phone"></i></a>'
+        : '';
+
+      return '<div class="card hoverable fac-card" data-aos="fade-up" data-aos-delay="' + Math.min(i * 60, 300) + '">' +
+        photo +
+        '<h3>' + SS.esc(f.name) + '</h3>' +
+        '<span class="fac-desig">' + SS.esc(f.designation || 'Faculty') + '</span>' +
+        (f.qualification ? '<span class="fac-qual">' + SS.esc(f.qualification) + '</span>' : '') +
+        chipHTML +
+        ((emailLink || phoneLink) ? '<div class="fac-links">' + emailLink + phoneLink + '</div>' : '') +
+        '</div>';
+    }).join('');
+
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  } catch (e) {
+    console.error(e);
+    grid.innerHTML = SS.empty('fa-triangle-exclamation', 'Could not load faculty. Please refresh the page.');
+    SS.toast(e.message || 'Failed to load faculty', 'error');
+  }
+});
+</script>
+</body>
+</html>

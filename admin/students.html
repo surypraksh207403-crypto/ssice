@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Students | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="students">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Student Management</h1>
+          <p>Admit, edit and track every SSICE student record</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="exportBtn"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          <button class="btn btn-primary btn-sm" id="addBtn"><i class="fa-solid fa-user-plus"></i> Add Student</button>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <div class="search-bar" style="flex:1;max-width:340px;min-width:220px">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input class="input" type="search" id="searchInput" placeholder="Search name, admission no, roll no, phone…" aria-label="Search students">
+          </div>
+          <div class="flex gap-2 wrap" id="statusChips" role="group" aria-label="Filter by status">
+            <button class="chip active" data-status="">All</button>
+            <button class="chip" data-status="active">Active</button>
+            <button class="chip" data-status="inactive">Inactive</button>
+            <button class="chip" data-status="completed">Completed</button>
+          </div>
+          <div class="spacer"></div>
+          <select class="select" id="courseFilter" style="min-width:190px" aria-label="Filter by course">
+            <option value="">All Courses</option>
+          </select>
+        </div>
+        <div class="table-wrap" style="max-height:620px">
+          <table class="data-table" style="min-width:760px">
+            <thead><tr>
+              <th>Student</th><th>Admission No</th><th>Roll No</th><th>Course</th><th>Phone</th><th>Status</th>
+              <th style="text-align:right">Actions</th>
+            </tr></thead>
+            <tbody id="studentsBody"></tbody>
+          </table>
+        </div>
+        <div class="flex between mt-2 wrap gap-2">
+          <span class="text-muted" style="font-size:.82rem" id="countInfo">Loading…</span>
+          <span class="text-muted" style="font-size:.78rem"><i class="fa-solid fa-id-card"></i> ID card icon opens the printable ID card in a new tab</span>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var NUM_YEAR = '2025';
+  var students = [], courses = [], batches = [], parents = [], fees = [];
+  var state = { q: '', status: '', courseId: '' };
+  var editingId = null;
+  var pendingPhoto = '';
+
+  /* ---------- shared helpers ---------- */
+  function fullName(s) { return ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || '—'; }
+  function courseById(id) { return courses.find(function (c) { return c.id === id; }) || null; }
+  function batchById(id) { return batches.find(function (b) { return b.id === id; }) || null; }
+  function pad3(n) { return String(n).padStart(3, '0'); }
+
+  /* SS.confirm resolves false before its Yes-handler runs (onClose order) —
+     identical UI via SS.modal, correct promise semantics. */
+  function confirmDlg(message, title) {
+    return new Promise(function (resolve) {
+      var done = false;
+      SS.modal({
+        title: title || 'Please Confirm', size: 'sm',
+        body: '<div style="display:flex;gap:14px;align-items:flex-start">' +
+          '<i class="fa-solid fa-circle-exclamation" style="font-size:1.6rem;color:var(--warn);margin-top:2px"></i>' +
+          '<p style="font-weight:500">' + SS.esc(message) + '</p></div>',
+        actions: [
+          { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { done = true; resolve(false); close(); } },
+          { label: 'Yes, Continue', cls: 'btn-danger', icon: 'fa-check', onClick: function (close) { done = true; resolve(true); close(); } }
+        ],
+        onClose: function () { if (!done) resolve(false); }
+      });
+    });
+  }
+
+  /* Counter increment — firebase inc() returns {committed,snapshot}; demo returns the number. */
+  async function nextSeq(counter) {
+    var v = null;
+    try {
+      var r = await SSDB.inc('counters/' + counter, 1);
+      if (typeof r === 'number') v = r;
+      else if (r && typeof r === 'object') {
+        if (r.snapshot && typeof r.snapshot.val === 'function') v = r.snapshot.val();
+        else if (r.snapshot && typeof r.snapshot.val === 'number') v = r.snapshot.val();
+        else if (r.value !== undefined) v = Number(r.value);
+      }
+    } catch (e) { v = null; }
+    if (v === null || v === undefined || isNaN(Number(v)) || !Number(v)) {
+      v = SS.num(await SSDB.get('counters/' + counter));
+    }
+    return Number(v) || 1;
+  }
+
+  /* Photo → dataURL downscaled to max 300px via canvas */
+  function fileToDataURL(file, maxSide) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { resolve(''); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            var w = Math.max(1, Math.round(img.width * scale));
+            var h = Math.max(1, Math.round(img.height * scale));
+            var c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.85));
+          } catch (e) { resolve(String(fr.result)); }
+        };
+        img.onerror = function () { resolve(String(fr.result)); };
+        img.src = String(fr.result);
+      };
+      fr.onerror = function () { reject(new Error('Could not read the photo file')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* ---------- data ---------- */
+  async function load() {
+    var res = await Promise.all([
+      SSDB.list('students'), SSDB.list('courses'), SSDB.list('batches'), SSDB.list('parents'), SSDB.list('fees')
+    ]);
+    students = res[0]; courses = res[1]; batches = res[2]; parents = res[3]; fees = res[4];
+    fillCourseFilter();
+    renderTable();
+  }
+
+  function fillCourseFilter() {
+    var sel = document.getElementById('courseFilter');
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">All Courses</option>' + courses.map(function (c) {
+      return '<option value="' + c.id + '">' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + '</option>';
+    }).join('');
+    if (cur && courses.some(function (c) { return c.id === cur; })) sel.value = cur;
+  }
+
+  function filtered() {
+    var q = state.q;
+    return students.filter(function (s) {
+      if (state.status && (s.status || '') !== state.status) return false;
+      if (state.courseId && s.courseId !== state.courseId) return false;
+      if (q) {
+        var hay = ((s.firstName || '') + ' ' + (s.lastName || '') + ' ' + (s.admissionNo || '') + ' ' +
+          (s.rollNo || '') + ' ' + (s.phone || '') + ' ' + (s.email || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return String(a.admissionNo || '').localeCompare(String(b.admissionNo || '')); });
+  }
+
+  /* ---------- table ---------- */
+  function renderTable() {
+    var rows = filtered();
+    document.getElementById('studentsBody').innerHTML = rows.length ? rows.map(function (s) {
+      var c = courseById(s.courseId);
+      return '<tr>' +
+        '<td><div class="flex gap-2">' + SS.photoAvatar(s.photo, fullName(s), 'sm') +
+          '<div><b>' + SS.esc(fullName(s)) + '</b><div class="text-muted" style="font-size:.75rem">' + SS.esc(s.email || '') + '</div></div></div></td>' +
+        '<td>' + SS.esc(s.admissionNo || '—') + '</td>' +
+        '<td>' + SS.esc(s.rollNo || '—') + '</td>' +
+        '<td>' + SS.esc(c ? (c.code || c.name) : '—') + '</td>' +
+        '<td>' + SS.esc(s.phone || '—') + '</td>' +
+        '<td>' + SS.statusBadge(s.status || '') + '</td>' +
+        '<td><div class="table-actions" style="justify-content:flex-end">' +
+          '<button class="btn btn-ghost btn-icon" data-act="view" data-id="' + s.id + '" title="View details" aria-label="View student"><i class="fa-solid fa-eye"></i></button>' +
+          '<button class="btn btn-ghost btn-icon" data-act="edit" data-id="' + s.id + '" title="Edit" aria-label="Edit student"><i class="fa-solid fa-pen"></i></button>' +
+          '<a class="btn btn-ghost btn-icon" href="../print/id-card.html?sid=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener" title="ID Card" aria-label="Print ID card"><i class="fa-solid fa-id-card"></i></a>' +
+          '<button class="btn btn-danger btn-icon" data-act="del" data-id="' + s.id + '" title="Delete" aria-label="Delete student"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('') : '<tr><td colspan="7">' + SS.empty('fa-user-graduate', 'No students match your filters') + '</td></tr>';
+    document.getElementById('countInfo').textContent = 'Showing ' + rows.length + ' of ' + students.length + ' students';
+  }
+
+  /* ---------- add / edit modal ---------- */
+  function formHTML() {
+    return '<form id="studentForm" class="form-grid" novalidate>' +
+      '<div class="form-group"><label>First Name <span class="required">*</span></label><input class="input" name="firstName" placeholder="Aman" autocomplete="off"></div>' +
+      '<div class="form-group"><label>Last Name</label><input class="input" name="lastName" placeholder="Kumar" autocomplete="off"></div>' +
+      '<div class="form-group"><label>Roll Number</label><input class="input" name="rollNo" id="fRollNo" placeholder="Auto — e.g. DCA-001" autocomplete="off">' +
+        '<div class="form-hint mt-1">Yahi Roll No student login me password ke saath chalega. Khali chhod do to auto-generate hoga.</div></div>' +
+      '<div class="form-group"><label>Father\u2019s Name <span class="required">*</span></label><input class="input" name="fatherName" placeholder="Ramesh Kumar"></div>' +
+      '<div class="form-group"><label>Mother\u2019s Name</label><input class="input" name="motherName" placeholder="Sunita Devi"></div>' +
+      '<div class="form-group"><label>Date of Birth</label><input class="input" type="date" name="dob"></div>' +
+      '<div class="form-group"><label>Gender</label><select class="select" name="gender"><option value="Male">Male</option><option value="Female">Female</option></select></div>' +
+      '<div class="form-group"><label>Email</label><input class="input" type="email" name="email" placeholder="aman@gmail.com"></div>' +
+      '<div class="form-group"><label>Phone <span class="required">*</span></label><input class="input" name="phone" placeholder="9876543210" inputmode="tel"></div>' +
+      '<div class="form-group full"><label>Address</label><input class="input" name="address" placeholder="House / Street / Area"></div>' +
+      '<div class="form-group"><label>City</label><input class="input" name="city" value="Kasganj"></div>' +
+      '<div class="form-group"><label>PIN Code</label><input class="input" name="pin" value="207403" inputmode="numeric"></div>' +
+      '<div class="form-group"><label>Course <span class="required">*</span></label><select class="select" name="courseId" id="fCourse"></select></div>' +
+      '<div class="form-group"><label>Batch</label><select class="select" name="batchId" id="fBatch"><option value="">No batch</option></select></div>' +
+      '<div class="form-group"><label>Admission Date</label><input class="input" type="date" name="admissionDate"></div>' +
+      '<div class="form-group"><label>Status</label><select class="select" name="status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="completed">Completed</option></select></div>' +
+      '<div class="form-group full"><label>Student Photo</label><div class="flex gap-2">' +
+        '<span id="photoPreview"></span>' +
+        '<input class="input" type="file" id="photoInput" accept="image/*" aria-label="Choose student photo">' +
+      '</div><p class="form-hint">JPG / PNG — auto-resized to max 300px before storing. Leave empty to keep the existing photo.</p></div>' +
+      '<div class="full" style="border-top:1.5px dashed var(--border);padding-top:16px;margin-top:6px">' +
+        '<label class="flex gap-2" style="cursor:pointer;font-weight:600;font-size:.9rem">' +
+          '<input type="checkbox" id="accToggle" style="width:18px;height:18px;accent-color:#6C3BFF"> Create login account for this student <span class="badge badge-info" style="font-size:.66rem">student login ke liye ON rakho</span></label>' +
+        '<div id="accFields" style="display:none;margin-top:14px">' +
+          '<div class="form-grid">' +
+            '<div class="form-group"><label>Login ID (Roll No ya email)</label><input class="input" type="text" id="accEmail" placeholder="rollno / student@email.com"></div>' +
+            '<div class="form-group"><label>Password <span class="required">*</span></label><input class="input" type="text" id="accPassword" placeholder="Min 6 characters" autocomplete="new-password"></div>' +
+          '</div>' +
+          '<p class="form-hint"><i class="fa-solid fa-circle-info"></i> Student isi Login ID + password se portal me hoga. Login ID me @ nahi hai to <b>@ssice.in</b> apne aap jud jayega. Agar email pehle se account hai to student phir bhi save hoga.</p>' +
+        '</div>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function fillBatchOptions(form, courseId, keep) {
+    var fBatch = form.querySelector('#fBatch');
+    var prev = keep ? fBatch.value : '';
+    fBatch.innerHTML = '<option value="">No batch</option>' + batches.filter(function (b) { return b.courseId === courseId; })
+      .map(function (b) { return '<option value="' + b.id + '">' + SS.esc(b.name || '') + '</option>'; }).join('');
+    if (prev && batches.some(function (b) { return b.id === prev && b.courseId === courseId; })) fBatch.value = prev;
+  }
+
+  function openForm(id) {
+    editingId = id || null;
+    pendingPhoto = '';
+    var existing = id ? students.find(function (s) { return s.id === id; }) : null;
+    var m = SS.modal({
+      title: existing ? 'Edit Student — ' + fullName(existing) : 'Add New Student',
+      size: 'lg',
+      body: formHTML(),
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: existing ? 'Update Student' : 'Save Student', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { saveStudent(close, m.modal); } }
+      ]
+    });
+    var form = m.modal.querySelector('#studentForm');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+
+    var fCourse = form.querySelector('#fCourse');
+    fCourse.innerHTML = '<option value="">— Select course —</option>' + courses.map(function (c) {
+      return '<option value="' + c.id + '">' + SS.esc((c.code || '') + ' — ' + (c.name || '')) + (c.active === false ? ' (inactive)' : '') + '</option>';
+    }).join('');
+    fCourse.addEventListener('change', function () { fillBatchOptions(form, fCourse.value, true); });
+
+    var photoInput = form.querySelector('#photoInput');
+    var preview = form.querySelector('#photoPreview');
+    photoInput.addEventListener('change', async function () {
+      var file = photoInput.files && photoInput.files[0];
+      if (!file) { pendingPhoto = ''; return; }
+      try {
+        pendingPhoto = await fileToDataURL(file, 300);
+        preview.innerHTML = SS.photoAvatar(pendingPhoto, 'New', 'lg');
+        SS.toast('Photo ready (resized to max 300px)', 'info');
+      } catch (e) { SS.toast(e.message || 'Photo could not be processed', 'error'); }
+    });
+
+    var accToggle = form.querySelector('#accToggle');
+    var accFields = form.querySelector('#accFields');
+    accToggle.addEventListener('change', function () { accFields.style.display = accToggle.checked ? '' : 'none'; });
+
+    var accEmail = form.querySelector('#accEmail');
+    var accTouched = false;
+    accEmail.addEventListener('input', function () { accTouched = !!accEmail.value.trim(); });
+    function suggestAccEmail() {
+      if (accTouched) return;
+      var em = form.querySelector('[name="email"]').value.trim();
+      if (em) { accEmail.value = em; return; }
+      var r = String(form.querySelector('[name="rollNo"]').value || '').trim().toLowerCase().replace(/\s+/g, '');
+      accEmail.value = r ? r + '@ssice.in' : '';
+    }
+    form.querySelector('[name="email"]').addEventListener('input', suggestAccEmail);
+    form.querySelector('#fRollNo').addEventListener('input', suggestAccEmail);
+
+    if (existing) {
+      SS.fillForm(form, existing);
+      fillBatchOptions(form, existing.courseId || '', true);
+      preview.innerHTML = SS.photoAvatar(existing.photo, fullName(existing), 'lg');
+      if (existing.email) accEmail.value = existing.email;
+      accToggle.checked = !existing.loginEmail;
+      if (accToggle.checked) accFields.style.display = '';
+    } else {
+      SS.fillForm(form, { admissionDate: SS.today(), status: 'active', gender: 'Male', city: 'Kasganj', pin: '207403' });
+      accToggle.checked = true;
+      accFields.style.display = '';
+      suggestAccEmail();
+    }
+  }
+
+  async function saveStudent(close, modal) {
+    var form = modal.querySelector('#studentForm');
+    var data = SS.serializeForm(form);
+    if (!data.firstName) { SS.toast('First name is required', 'error'); return; }
+    if (!data.fatherName) { SS.toast('Father\u2019s name is required', 'error'); return; }
+    if (!data.phone) { SS.toast('Phone number is required', 'error'); return; }
+    if (!data.courseId) { SS.toast('Please select a course', 'error'); return; }
+
+    var accToggle = form.querySelector('#accToggle').checked;
+    var accEmail = form.querySelector('#accEmail').value.trim();
+    var accPassword = form.querySelector('#accPassword').value;
+    if (accToggle && (!accEmail || accPassword.length < 6)) {
+      SS.toast('Login account needs a valid login ID and a password of at least 6 characters', 'error');
+      return;
+    }
+
+    var existing = editingId ? students.find(function (s) { return s.id === editingId; }) : null;
+
+    /* roll number — custom ya auto; uniqueness check */
+    var roll = String(data.rollNo || '').trim();
+    if (roll) {
+      var dup = students.find(function (s) {
+        return String(s.rollNo || '').trim().toLowerCase() === roll.toLowerCase() && (!editingId || s.id !== editingId);
+      });
+      if (dup) {
+        SS.toast('This Roll Number is already used by ' + (((dup.firstName || '') + ' ' + (dup.lastName || '')).trim() || (dup.admissionNo || 'another student')) + ' — choose another', 'error');
+        return;
+      }
+    }
+    var photo = pendingPhoto || (existing ? (existing.photo || '') : '');
+    var name = ((data.firstName || '') + ' ' + (data.lastName || '')).trim();
+    var course = courseById(data.courseId);
+    var ts = new Date().toISOString();
+
+    /* Firebase Auth account creation with timeout safety — if Google's signup
+       endpoint is slow/throttled, the student is still saved and the account
+       write completes late (profile + loginEmail are patched automatically). */
+    function createAccountSafe(targetId) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        var p = SSDB.auth.createUser(accEmail, accPassword);
+        var t = setTimeout(function () {
+          if (!settled) { settled = true; resolve({ timeout: true }); }
+        }, 25000);
+        p.then(function (cred) {
+          if (!settled) { settled = true; clearTimeout(t); resolve(cred); }
+          else if (cred && cred.uid) {
+            /* late completion after timeout — still finish profile writes */
+            SSDB.set('users/' + cred.uid, { role: 'student', name: name, email: accEmail, refId: targetId, createdAt: ts }).catch(function () { });
+            SSDB.update('students/' + targetId, { loginEmail: accEmail }).catch(function () { });
+          }
+        }).catch(function (e3) {
+          if (!settled) {
+            settled = true; clearTimeout(t);
+            var msg = (e3 && e3.message) || 'unknown error';
+            resolve({ error: msg, already: msg.indexOf('already has an account') !== -1 });
+          }
+        });
+      });
+    }
+
+    try {
+      if (existing) {
+        await SSDB.update('students/' + editingId, {
+          firstName: data.firstName, lastName: data.lastName || '', fatherName: data.fatherName,
+          motherName: data.motherName || '', dob: data.dob || '', gender: data.gender || 'Male',
+          email: data.email || '', phone: data.phone, address: data.address || '',
+          city: data.city || 'Kasganj', state: 'Uttar Pradesh', pin: data.pin || '207403',
+          courseId: data.courseId, batchId: data.batchId || '',
+          rollNo: roll || existing.rollNo || '',
+          admissionDate: data.admissionDate || SS.today(), session: existing.session || '2025-26',
+          status: data.status || 'active', photo: photo
+        });
+        if (accToggle) {
+          var res1 = await createAccountSafe(editingId);
+          if (res1.uid) {
+            await SSDB.set('users/' + res1.uid, { role: 'student', name: name, email: accEmail, refId: editingId, createdAt: ts });
+            await SSDB.update('students/' + editingId, { loginEmail: accEmail });
+            SS.toast('Login account created for ' + accEmail, 'info');
+          } else if (res1.timeout) {
+            SS.toast('Student saved — login account creation is slow (server busy). Ho sakta hai thodi der me apne aap ban jaye; warna Edit karke dobara try karo.', 'warn');
+          } else if (res1.already) {
+            await SSDB.update('students/' + editingId, { loginEmail: accEmail }).catch(function () { });
+            SS.toast('Login ID pehle se account hai — student isi ID se login kar sakta hai', 'warn');
+          } else {
+            SS.toast('Login account not created: ' + (res1.error || 'unknown error'), 'warn');
+          }
+        }
+        SS.toast('Student updated — ' + name, 'success');
+        SS.audit(user, 'update student', name + ' (' + (existing.admissionNo || '') + ')');
+        close();
+        await load();
+      } else {
+        var seq = await nextSeq('students');
+        var code = course ? String(course.code || 'SSICE').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SSICE' : 'SSICE';
+        var rec = {
+          admissionNo: 'SSICE-' + NUM_YEAR + '-' + pad3(seq),
+          rollNo: roll || (code + '-' + pad3(seq)),
+          registrationNo: 'REG-' + NUM_YEAR + '-' + pad3(seq),
+          firstName: data.firstName, lastName: data.lastName || '', fatherName: data.fatherName,
+          motherName: data.motherName || '', dob: data.dob || '', gender: data.gender || 'Male',
+          email: data.email || '', phone: data.phone, address: data.address || '',
+          city: data.city || 'Kasganj', state: 'Uttar Pradesh', pin: data.pin || '207403',
+          courseId: data.courseId, batchId: data.batchId || '',
+          admissionDate: data.admissionDate || SS.today(), session: '2025-26',
+          status: data.status || 'active', photo: photo, parentId: '', createdAt: ts
+        };
+        var sid = await SSDB.push('students', rec);
+        if (course) {
+          await SSDB.push('fees', {
+            studentId: sid, admissionNo: rec.admissionNo, studentName: name,
+            courseId: course.id, courseName: course.name || '',
+            totalFees: SS.num(course.fees), paidAmount: 0, status: 'unpaid', createdAt: ts
+          });
+        }
+        if (accToggle) {
+          var res2 = await createAccountSafe(sid);
+          if (res2.uid) {
+            await SSDB.set('users/' + res2.uid, { role: 'student', name: name, email: accEmail, refId: sid, createdAt: ts });
+            await SSDB.update('students/' + sid, { loginEmail: accEmail });
+            SS.toast('Login account created — Login ID: ' + (accEmail.indexOf('@') === -1 ? accEmail + ' ya ' + rec.rollNo : accEmail), 'info');
+          } else if (res2.timeout) {
+            SS.toast('Student saved — login account creation is slow (server busy). Ho sakta hai thodi der me apne aap ban jaye; warna Edit karke dobara try karo.', 'warn');
+          } else if (res2.already) {
+            await SSDB.update('students/' + sid, { loginEmail: accEmail }).catch(function () { });
+            SS.toast('Login ID pehle se account hai — student isi ID se login kar sakta hai', 'warn');
+          } else {
+            SS.toast('Login account not created: ' + (res2.error || 'unknown error') + ' — student saved without account', 'warn');
+          }
+        }
+        SS.toast('Student added — ' + rec.admissionNo + ' · fees account created', 'success');
+        SS.audit(user, 'create student', name + ' (' + rec.admissionNo + ')');
+        close();
+        await load();
+      }
+    } catch (e) {
+      SS.toast('Save failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- view modal ---------- */
+  function openView(id) {
+    var s = students.find(function (x) { return x.id === id; });
+    if (!s) return;
+    var c = courseById(s.courseId);
+    var b = batchById(s.batchId);
+    var parent = null;
+    if (s.parentId) parent = parents.find(function (p) { return p.id === s.parentId; }) || null;
+    if (!parent) parent = parents.find(function (p) { return p.studentIds && p.studentIds[s.id]; }) || null;
+    var fee = fees.find(function (f) { return f.studentId === s.id; }) || null;
+    var due = fee ? SS.num(fee.totalFees) - SS.num(fee.paidAmount) : 0;
+
+    function dl(k, v) { return '<div class="dl-item"><span class="dl-k">' + k + '</span><span class="dl-v">' + v + '</span></div>'; }
+
+    var html =
+      '<div class="flex gap-2 mb-3">' + SS.photoAvatar(s.photo, fullName(s), 'lg') +
+        '<div><h3 style="font-size:1.15rem;margin:0 0 6px">' + SS.esc(fullName(s)) + '</h3>' +
+        '<span class="text-muted" style="font-size:.85rem">' + SS.esc(s.admissionNo || '') + '</span> ' + SS.statusBadge(s.status || '') + '</div>' +
+      '</div>' +
+      '<div class="detail-list">' +
+        dl('Roll No', SS.esc(s.rollNo || '—')) +
+        dl('Registration No', SS.esc(s.registrationNo || '—')) +
+        dl('Course', SS.esc(c ? c.name : '—')) +
+        dl('Batch', SS.esc(b ? b.name : '—')) +
+        dl('Father\u2019s Name', SS.esc(s.fatherName || '—')) +
+        dl('Mother\u2019s Name', SS.esc(s.motherName || '—')) +
+        dl('Date of Birth', SS.esc(s.dob ? SS.dateFmt(s.dob) : '—')) +
+        dl('Gender', SS.esc(s.gender || '—')) +
+        dl('Email', SS.esc(s.email || '—')) +
+        dl('Phone', SS.esc(s.phone || '—')) +
+        dl('Address', SS.esc(s.address || '—')) +
+        dl('City / State / PIN', SS.esc([s.city, s.state, s.pin].filter(Boolean).join(', ') || '—')) +
+        dl('Admission Date', SS.esc(s.admissionDate ? SS.dateFmt(s.admissionDate) : '—')) +
+        dl('Session', SS.esc(s.session || '2025-26')) +
+        dl('Linked Parent', parent ? SS.esc(parent.name + (parent.phone ? ' · ' + parent.phone : '')) : '<span class="text-muted">Not linked</span>') +
+        dl('Registered On', SS.esc(s.createdAt ? SS.dateTimeFmt(s.createdAt) : '—')) +
+      '</div>' +
+      '<div class="mt-3" style="border-top:1.5px dashed var(--border);padding-top:14px">' +
+        '<h4 style="font-size:.95rem;margin-bottom:10px"><i class="fa-solid fa-indian-rupee-sign"></i> Fees Summary</h4>' +
+        (fee
+          ? '<div class="flex between wrap gap-2">' +
+              '<span style="font-size:.92rem">Total: <b>' + SS.money(fee.totalFees) + '</b> &nbsp;·&nbsp; Paid: <b class="text-success">' + SS.money(fee.paidAmount) + '</b> &nbsp;·&nbsp; Balance: <b class="' + (due > 0 ? 'text-danger' : 'text-success') + '">' + SS.money(due) + '</b></span>' +
+              SS.statusBadge(fee.status || 'unpaid') +
+            '</div>'
+          : '<p class="text-muted" style="font-size:.88rem">No fees account found for this student.</p>') +
+      '</div>';
+
+    SS.modal({
+      title: 'Student Details', size: 'lg', body: html,
+      actions: [
+        { label: 'Close', cls: 'btn-ghost' },
+        { label: 'ID Card', cls: 'btn-outline', icon: 'fa-id-card', onClick: function (close) { window.open('print/id-card.html?sid=' + encodeURIComponent(s.id), '_blank', 'noopener'); } }
+      ]
+    });
+  }
+
+  /* ---------- delete ---------- */
+  async function delStudent(id) {
+    var s = students.find(function (x) { return x.id === id; });
+    if (!s) return;
+    var ok = await confirmDlg('Delete student "' + fullName(s) + '" (' + (s.admissionNo || '') + ')? The student record will be removed. This cannot be undone.', 'Delete Student');
+    if (!ok) return;
+    try {
+      await SSDB.remove('students/' + id);
+      SS.toast('Student deleted — ' + fullName(s), 'success');
+      SS.audit(user, 'delete student', fullName(s) + ' (' + (s.admissionNo || '') + ')');
+      await load();
+    } catch (e) {
+      SS.toast('Delete failed: ' + (e.message || 'unknown error'), 'error');
+    }
+  }
+
+  /* ---------- CSV export ---------- */
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    var rows = filtered().map(function (s) {
+      var c = courseById(s.courseId);
+      return {
+        admissionNo: s.admissionNo || '', name: fullName(s), rollNo: s.rollNo || '',
+        course: c ? (c.name || '') : '', phone: s.phone || '', email: s.email || '',
+        fatherName: s.fatherName || '', status: s.status || '', admissionDate: s.admissionDate || '', city: s.city || ''
+      };
+    });
+    if (!rows.length) { SS.toast('No students to export for the current filters', 'warn'); return; }
+    var headers = [
+      { key: 'admissionNo', label: 'Admission No' }, { key: 'name', label: 'Name' }, { key: 'rollNo', label: 'Roll No' },
+      { key: 'course', label: 'Course' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' },
+      { key: 'fatherName', label: 'Father\u2019s Name' }, { key: 'status', label: 'Status' },
+      { key: 'admissionDate', label: 'Admission Date' }, { key: 'city', label: 'City' }
+    ];
+    SS.download('students.csv', SS.toCSV(headers, rows));
+    SS.toast(rows.length + ' students exported to students.csv', 'success');
+  });
+
+  /* ---------- toolbar wiring ---------- */
+  document.getElementById('searchInput').addEventListener('input', SS.debounce(function (e) {
+    state.q = e.target.value.trim().toLowerCase();
+    renderTable();
+  }, 250));
+
+  document.getElementById('statusChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    document.querySelectorAll('#statusChips .chip').forEach(function (c) { c.classList.remove('active'); });
+    chip.classList.add('active');
+    state.status = chip.getAttribute('data-status') || '';
+    renderTable();
+  });
+
+  document.getElementById('courseFilter').addEventListener('change', function (e) {
+    state.courseId = e.target.value;
+    renderTable();
+  });
+
+  document.getElementById('addBtn').addEventListener('click', function () { openForm(null); });
+
+  document.getElementById('studentsBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    if (act === 'view') openView(id);
+    else if (act === 'edit') openForm(id);
+    else if (act === 'del') delStudent(id);
+  });
+
+  /* ---------- boot ---------- */
+  document.getElementById('studentsBody').innerHTML = '<tr><td colspan="7">' + SS.skeletonRows(6, 7) + '</td></tr>';
+  load().catch(function (e) {
+    SS.toast('Failed to load students: ' + (e.message || 'unknown error'), 'error');
+    document.getElementById('studentsBody').innerHTML = '<tr><td colspan="7">' + SS.empty('fa-triangle-exclamation', 'Could not load students') + '</td></tr>';
+  });
+});
+</script>
+</body>
+</html>

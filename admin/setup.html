@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSICE System Setup</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+</head>
+<body>
+<div class="auth-wrap">
+  <div style="position:relative;z-index:2;width:100%;max-width:500px;display:flex;flex-direction:column;gap:18px">
+
+    <div class="no-print" role="alert" style="display:flex;gap:12px;align-items:center;background:rgba(220,38,38,.14);border:1px solid rgba(220,38,38,.4);color:#FCA5A5;border-radius:14px;padding:12px 16px;font-size:.84rem;font-weight:600">
+      <i class="fa-solid fa-triangle-exclamation" style="font-size:1.1rem"></i>
+      <span>Security warning: this page can create admins. Delete it or stop sharing it after setup is complete.</span>
+    </div>
+
+    <div class="auth-card" style="max-width:none" id="mainCard">
+      <div class="auth-logo"><img src="../assets/img/logo.svg" alt="SSICE Logo"></div>
+      <h1>SSICE System Setup</h1>
+      <p class="auth-sub">Create the first administrator account</p>
+
+      <!-- checking -->
+      <div id="stateLoading" style="text-align:center;padding:26px 0">
+        <div class="spinner-wrap"><div class="spinner"></div><span>Checking system…</span></div>
+      </div>
+
+      <!-- admin already exists -->
+      <div id="stateExists" hidden style="text-align:center;padding:8px 0">
+        <div style="width:72px;height:72px;margin:0 auto 18px;border-radius:22px;background:rgba(108,59,255,.12);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.9rem">
+          <i class="fa-solid fa-user-shield"></i>
+        </div>
+        <h2 style="font-size:1.15rem;margin-bottom:8px">Admin already exists</h2>
+        <p style="color:var(--text-muted);font-size:.88rem;margin-bottom:20px">This SSICE system has already been set up. For security, no new admin can be created here.</p>
+        <a class="btn btn-primary btn-block" href="login.html"><i class="fa-solid fa-right-to-bracket"></i> Go to Admin Login</a>
+      </div>
+
+      <!-- create admin form -->
+      <div id="stateForm" hidden>
+        <div class="auth-error" id="setupError" style="display:none"></div>
+        <form id="setupForm" novalidate>
+          <div class="form-group mb-2">
+            <label for="suName">Your Name <span class="required">*</span></label>
+            <div class="auth-input-icon"><i class="fa-solid fa-user"></i>
+              <input class="input" type="text" id="suName" placeholder="e.g. Aman Kumar" autocomplete="name" required>
+            </div>
+          </div>
+          <div class="form-group mb-2">
+            <label for="suEmail">Admin Email <span class="required">*</span></label>
+            <div class="auth-input-icon"><i class="fa-solid fa-envelope"></i>
+              <input class="input" type="email" id="suEmail" placeholder="admin@ssice.in" autocomplete="username" required>
+            </div>
+          </div>
+          <div class="form-group mb-2">
+            <label for="suPassword">Password <span class="required">*</span></label>
+            <div class="auth-input-icon"><i class="fa-solid fa-lock"></i>
+              <input class="input" type="password" id="suPassword" placeholder="Min 6 characters" autocomplete="new-password" required>
+            </div>
+          </div>
+          <div class="form-group mb-3">
+            <label for="suConfirm">Confirm Password <span class="required">*</span></label>
+            <div class="auth-input-icon"><i class="fa-solid fa-lock"></i>
+              <input class="input" type="password" id="suConfirm" placeholder="Repeat password" autocomplete="new-password" required>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="setupBtn"><i class="fa-solid fa-rocket"></i> Create Admin Account</button>
+        </form>
+      </div>
+
+      <!-- success -->
+      <div id="stateDone" hidden style="text-align:center;padding:8px 0">
+        <div style="width:80px;height:80px;margin:0 auto 18px;border-radius:50%;background:rgba(22,163,74,.14);color:var(--success);display:flex;align-items:center;justify-content:center;font-size:2.1rem">
+          <i class="fa-solid fa-check"></i>
+        </div>
+        <h2 style="font-size:1.2rem;margin-bottom:8px">Setup Complete!</h2>
+        <p style="color:var(--text-muted);font-size:.88rem;margin-bottom:20px">The first administrator account has been created. You can now sign in and start managing SSICE.</p>
+        <a class="btn btn-primary btn-block" href="login.html"><i class="fa-solid fa-right-to-bracket"></i> Go to Admin Login</a>
+      </div>
+    </div>
+
+    <div class="auth-card" style="max-width:none" id="seedCard" hidden>
+      <h2 style="font-size:1.05rem;margin-bottom:6px"><i class="fa-solid fa-seedling" style="color:var(--primary)"></i> Seed Institute Info</h2>
+      <p style="color:var(--text-muted);font-size:.84rem;margin-bottom:14px">Writes the institute identity (name, address, phone etc.) and counters. No demo content is added.</p>
+      <pre id="seedLog" hidden style="max-height:200px;overflow:auto;background:rgba(16,10,32,.85);color:#C9BDF4;border-radius:12px;padding:12px 14px;font-size:.74rem;line-height:1.7;margin-bottom:14px"></pre>
+      <button class="btn btn-ghost btn-block" id="seedBtn"><i class="fa-solid fa-flask"></i> Seed Institute Info</button>
+      <div style="color:var(--text-muted);font-size:.76rem;margin-top:10px;text-align:center" id="seedNote">Optional — clean system works fine without it.</div>
+    </div>
+
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  /* one-time setup wizard — intentionally NOT behind any auth guard */
+
+  var elLoading = document.getElementById('stateLoading');
+  var elExists = document.getElementById('stateExists');
+  var elForm = document.getElementById('stateForm');
+  var elDone = document.getElementById('stateDone');
+  var seedCard = document.getElementById('seedCard');
+  var seedBtn = document.getElementById('seedBtn');
+  var seedLog = document.getElementById('seedLog');
+
+  function show(el) { [elLoading, elExists, elForm, elDone].forEach(function (x) { x.hidden = (x !== el); }); }
+
+  function showError(msg) {
+    var box = document.getElementById('setupError');
+    box.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i><span>' + SS.esc(msg) + '</span>';
+    box.style.display = 'flex';
+  }
+  function hideError() { document.getElementById('setupError').style.display = 'none'; }
+
+  /* ---------- decide state ---------- */
+  var hasAdmin = false;
+  try {
+    var users = await SSDB.list('users');
+    hasAdmin = users.some(function (u) { return u.role === 'admin'; });
+  } catch (e) { users = []; }
+
+  if (hasAdmin) {
+    show(elExists);
+    seedCard.hidden = true; /* system already set up — no need to seed */
+  } else {
+    show(elForm);
+    seedCard.hidden = false;
+  }
+
+  /* ---------- create first admin ---------- */
+  document.getElementById('setupForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    hideError();
+    var btn = document.getElementById('setupBtn');
+    var name = document.getElementById('suName').value.trim();
+    var email = document.getElementById('suEmail').value.trim();
+    var pw = document.getElementById('suPassword').value;
+    var pw2 = document.getElementById('suConfirm').value;
+
+    if (!name) { showError('Please enter your name.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showError('Please enter a valid email address.'); return; }
+    if (!pw || pw.length < 6) { showError('Password must be at least 6 characters.'); return; }
+    if (pw !== pw2) { showError('Passwords do not match.'); return; }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating account…';
+    try {
+      var res = await SSDB.auth.createUser(email, pw);
+      await SSDB.set('users/' + res.uid, {
+        role: 'admin',
+        name: name,
+        email: email,
+        refId: '',
+        createdAt: new Date().toISOString()
+      });
+      show(elDone);
+      seedCard.hidden = false;
+      SS.toast('Admin account created successfully', 'success');
+    } catch (err) {
+      showError(err.message || 'Could not create the account. Try again.');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-rocket"></i> Create Admin Account';
+  });
+
+  /* ---------- seed sample data ---------- */
+  var seed = (typeof window.SSDEMO_SEED !== 'undefined') ? window.SSDEMO_SEED : null;
+  if (!seed) {
+    seedBtn.disabled = true;
+    document.getElementById('seedNote').textContent = 'Demo seed data is not available in this build (demo-data.js not loaded).';
+  }
+
+  seedBtn.addEventListener('click', async function () {
+    if (!seed) return;
+    var nodes = Object.keys(seed).filter(function (k) { return ['demoAccounts','users','students','parents'].indexOf(k) === -1; });
+    var ok = await SS.confirm('This will write the institute info + basic settings (' + nodes.length + ' sections) into the database. Existing values in these sections will be replaced. Continue?', 'Seed Institute Info');
+    if (!ok) return;
+
+    seedBtn.disabled = true;
+    seedLog.hidden = false;
+    seedLog.textContent = '';
+    try {
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        seedLog.textContent += '• Writing ' + node + '…\n';
+        seedLog.scrollTop = seedLog.scrollHeight;
+        await SSDB.set(node, seed[node]);
+        var v = seed[node];
+        var count = (v && typeof v === 'object') ? Object.keys(v).length + ' record(s)' : '1 value';
+        seedLog.textContent += '  ✓ done — ' + count + '\n';
+        seedLog.scrollTop = seedLog.scrollHeight;
+      }
+      seedLog.textContent += 'ALL DONE — ' + nodes.length + ' section(s) seeded.\n';
+      SS.toast('Sample data seeded successfully', 'success');
+    } catch (err) {
+      seedLog.textContent += '✗ failed: ' + (err.message || 'unknown error') + '\n';
+      SS.toast('Seeding failed: ' + (err.message || 'unknown error'), 'error');
+    }
+    seedBtn.disabled = false;
+  });
+});
+</script>
+</body>
+</html>

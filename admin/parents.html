@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parent Accounts | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="parents">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Parent Accounts</h1>
+          <p>Guardian accounts linked to students — parents see only their children's data</p>
+        </div>
+        <button class="btn btn-primary" id="addBtn"><i class="fa-solid fa-plus"></i> Add Parent</button>
+      </div>
+
+      <div class="stats-grid" style="grid-template-columns:repeat(2,1fr);max-width:620px;margin-bottom:22px">
+        <div class="stat-card">
+          <span class="stat-icon soft"><i class="fa-solid fa-users"></i></span>
+          <div><div class="stat-value"><span class="counter" id="kParents" data-count="0">0</span></div><div class="stat-label">Total Parents</div></div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-link"></i></span>
+          <div><div class="stat-value"><span class="counter" id="kLinked" data-count="0">0</span></div><div class="stat-label">Linked Students</div></div>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Parent</th><th>Phone</th><th>Email</th><th>Linked Students</th><th>Created</th><th>Actions</th></tr></thead>
+            <tbody id="parBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var parents = [], students = [], courses = [], usersList = [];
+  var body = document.getElementById('parBody');
+
+  async function load() {
+    body.innerHTML = '<tr><td colspan="6">' + SS.skeletonRows(6, 6) + '</td></tr>';
+    try {
+      var res = await Promise.all([SSDB.list('parents'), SSDB.list('students'), SSDB.list('courses'), SSDB.list('users')]);
+      parents = res[0]; students = res[1]; courses = res[2]; usersList = res[3];
+      renderKpis();
+      render();
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-triangle-exclamation', 'Failed to load: ' + e.message) + '</td></tr>';
+    }
+  }
+
+  function courseName(id) {
+    var c = courses.find(function (x) { return x.id === id; });
+    return c ? (c.code || c.name) : '—';
+  }
+
+  function kidsOf(p) {
+    return students.filter(function (s) { return s.parentId === p.id; });
+  }
+
+  function renderKpis() {
+    var linked = students.filter(function (s) { return s.parentId; }).length;
+    document.getElementById('kParents').setAttribute('data-count', parents.length);
+    document.getElementById('kLinked').setAttribute('data-count', linked);
+    SS.animateCounters(document.body);
+  }
+
+  function render() {
+    if (!parents.length) {
+      body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-users', 'No parent accounts yet') + '</td></tr>';
+      return;
+    }
+    var rows = parents.slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+    body.innerHTML = rows.map(function (p) {
+      var kids = kidsOf(p);
+      var chips;
+      if (!kids.length) {
+        chips = '<span class="text-muted">—</span>';
+      } else {
+        chips = kids.slice(0, 3).map(function (k) {
+          return '<span class="badge badge-info">' + SS.esc(k.firstName + ' ' + k.lastName) + '</span>';
+        }).join(' ');
+        if (kids.length > 3) chips += ' <span class="badge badge-muted">+' + (kids.length - 3) + ' more</span>';
+      }
+      var hasAccount = usersList.some(function (u) {
+        return u.role === 'parent' && (u.refId === p.id || (p.email && u.email === p.email));
+      });
+      return '<tr>' +
+        '<td><div class="flex gap-2" style="align-items:center">' + SS.avatar(p.name) +
+          '<div><b>' + SS.esc(p.name) + '</b>' +
+          (p.occupation ? '<div class="text-muted" style="font-size:.74rem">' + SS.esc(p.occupation) + '</div>' : '') +
+        '</div></div></td>' +
+        '<td>' + (p.phone ? '<a href="tel:' + SS.esc(p.phone) + '" style="text-decoration:none">' + SS.esc(p.phone) + '</a>' : '<span class="text-muted">—</span>') + '</td>' +
+        '<td>' + (p.email ? SS.esc(p.email) : '<span class="text-muted">—</span>') +
+          (p.email && !hasAccount ? '<div><span class="badge badge-warn" style="font-size:.62rem">NO LOGIN</span></div>' : '') + '</td>' +
+        '<td>' + chips + '</td>' +
+        '<td class="text-muted">' + SS.dateFmt(p.createdAt) + '</td>' +
+        '<td><div class="table-actions">' +
+          '<button class="btn btn-ghost btn-sm" data-act="link" data-id="' + SS.esc(p.id) + '" title="Link students" aria-label="Link students"><i class="fa-solid fa-link"></i> Students</button>' +
+          '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + SS.esc(p.id) + '" title="Edit" aria-label="Edit parent"><i class="fa-solid fa-pen"></i></button>' +
+          '<button class="btn btn-danger btn-sm" data-act="del" data-id="' + SS.esc(p.id) + '" title="Delete" aria-label="Delete parent"><i class="fa-solid fa-trash"></i></button>' +
+        '</div></td></tr>';
+    }).join('');
+  }
+
+  body.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var p = parents.find(function (x) { return x.id === btn.getAttribute('data-id'); });
+    if (!p) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'link') openLinkModal(p);
+    else if (act === 'edit') openModal(p);
+    else delParent(p);
+  });
+
+  /* ---------- add / edit ---------- */
+  function openModal(p) {
+    var editing = !!p;
+    var mobj = SS.modal({
+      title: editing ? 'Edit Parent' : 'Add Parent',
+      size: 'lg',
+      body:
+        '<form id="parForm" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Name <span class="required">*</span></label>' +
+            '<input class="input" id="pName" placeholder="e.g. Ramesh Kumar"></div>' +
+          '<div class="form-group"><label>Phone</label>' +
+            '<input type="tel" class="input" id="pPhone" placeholder="+91 …"></div>' +
+          '<div class="form-group"><label>Email' + (editing ? '' : ' <span class="required">*</span>') + '</label>' +
+            '<input type="email" class="input" id="pEmail" placeholder="parent@example.com"' + (editing ? ' disabled' : '') + '>' +
+            '<div class="form-hint mt-1">' + (editing
+              ? 'Login email cannot be changed here.'
+              : 'This email is the parent\'s login ID.') + '</div></div>' +
+          '<div class="form-group"><label>Occupation</label>' +
+            '<input class="input" id="pOccupation" placeholder="e.g. Shopkeeper"></div>' +
+          '<div class="form-group full"><label>Address</label>' +
+            '<textarea class="textarea" id="pAddress" rows="2" placeholder="House, street, city…"></textarea></div>' +
+          (editing ? '' :
+          '<div class="form-group full"><label>Login Password <span class="required">*</span></label>' +
+            '<input type="password" class="input" id="pPassword" placeholder="Min 6 characters" autocomplete="new-password">' +
+            '<div class="form-hint mt-1">Min 6 characters — parent will log in with email + this password.</div></div>') +
+        '</div></form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: editing ? 'Save Changes' : 'Add Parent', cls: 'btn-primary', icon: 'fa-check', onClick: function (close) { save(close); } }
+      ]
+    });
+    var root = mobj.modal, close = mobj.close;
+    var elName = root.querySelector('#pName'), elPhone = root.querySelector('#pPhone'),
+        elEmail = root.querySelector('#pEmail'), elOcc = root.querySelector('#pOccupation'),
+        elAddr = root.querySelector('#pAddress'),
+        elPw = root.querySelector('#pPassword');
+
+    if (editing) {
+      elName.value = p.name || '';
+      elPhone.value = p.phone || '';
+      elEmail.value = p.email || '';
+      elOcc.value = p.occupation || '';
+      elAddr.value = p.address || '';
+    }
+
+    function save(closeFn) {
+      var name = elName.value.trim();
+      if (!name) { SS.toast('Name is required', 'error'); elName.focus(); return; }
+      var email = elEmail.value.trim();
+      var pw = elPw ? elPw.value : '';
+      if (!editing) {
+        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { SS.toast('A valid email is required (used for login)', 'error'); elEmail.focus(); return; }
+        if (!pw || pw.length < 6) { SS.toast('Password must be at least 6 characters', 'error'); elPw.focus(); return; }
+      }
+      var rec = {
+        name: name,
+        phone: elPhone.value.trim(),
+        email: email,
+        occupation: elOcc.value.trim(),
+        address: elAddr.value.trim(),
+        createdAt: editing && p.createdAt ? p.createdAt : new Date().toISOString()
+      };
+      if (editing) {
+        SSDB.update('parents/' + p.id, rec).then(function () {
+          SS.toast('Parent updated', 'success');
+          SS.audit(user, 'update parent', name);
+          closeFn(); load();
+        }).catch(function (e) { SS.toast(e.message || 'Could not save', 'error'); });
+        return;
+      }
+      /* create: parent record first, then login account */
+      var parentId = null;
+      SSDB.push('parents', rec).then(function (id) {
+        parentId = id;
+        return SSDB.auth.createUser(email, pw);
+      }).then(function (res) {
+        return SSDB.set('users/' + res.uid, {
+          role: 'parent', name: name, email: email, refId: parentId, createdAt: new Date().toISOString()
+        });
+      }).then(function () {
+        SS.toast('Parent added with login account', 'success');
+        SS.audit(user, 'create parent', name);
+        closeFn(); load();
+      }).catch(function (e) {
+        var msg = e.message || 'Account creation failed';
+        if (/already/i.test(msg)) SS.toast('Parent saved, but an account with this email already exists — no new login was created', 'warn');
+        else SS.toast('Parent saved, but login account was not created: ' + msg, 'warn');
+        SS.audit(user, 'create parent (no login)', name);
+        closeFn(); load();
+      });
+    }
+    root.querySelector('#parForm').addEventListener('submit', function (e) { e.preventDefault(); save(close); });
+  }
+
+  /* ---------- delete ---------- */
+  async function delParent(p) {
+    var kids = kidsOf(p);
+    var ok = await SS.confirm('Delete parent "' + p.name + '"?' +
+      (kids.length ? ' ' + kids.length + ' linked student(s) will be unlinked (parentId cleared).' : '') +
+      ' This cannot be undone.', 'Delete Parent');
+    if (!ok) return;
+    try {
+      await SSDB.remove('parents/' + p.id);
+      for (var i = 0; i < kids.length; i++) {
+        await SSDB.update('students/' + kids[i].id, { parentId: '' });
+      }
+      SS.toast('Parent deleted' + (kids.length ? ' — ' + kids.length + ' student(s) unlinked' : ''), 'success');
+      SS.audit(user, 'delete parent', p.name || p.id);
+      load();
+    } catch (e) { SS.toast(e.message || 'Delete failed', 'error'); }
+  }
+
+  /* ---------- link students ---------- */
+  function openLinkModal(p) {
+    var checked = {};
+    students.forEach(function (s) { if (s.parentId === p.id) checked[s.id] = true; });
+
+    var mobj = SS.modal({
+      title: 'Link Students — ' + p.name,
+      size: 'lg',
+      body:
+        '<input class="input mb-2" id="linkSearch" placeholder="Search students by name or admission no…" aria-label="Search students">' +
+        '<div id="linkList" style="max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px"></div>' +
+        '<div class="form-hint mt-2">Checked students are linked to this parent. Unchecking removes the link.</div>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: 'Save Links', cls: 'btn-primary', icon: 'fa-link', onClick: function (close) { saveLinks(close); } }
+      ]
+    });
+    var root = mobj.modal, close = mobj.close;
+    var listEl = root.querySelector('#linkList');
+    var searchEl = root.querySelector('#linkSearch');
+
+    function listHtml(filter) {
+      var f = String(filter || '').toLowerCase();
+      var rows = students.filter(function (s) {
+        if (!f) return true;
+        var nm = (s.firstName + ' ' + s.lastName).toLowerCase();
+        return nm.indexOf(f) >= 0 || String(s.admissionNo || '').toLowerCase().indexOf(f) >= 0;
+      }).sort(function (a, b) { return (a.firstName || '').localeCompare(b.firstName || ''); });
+      if (!rows.length) return SS.empty('fa-user-graduate', 'No students match');
+      return rows.map(function (s) {
+        return '<label style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer">' +
+          '<input type="checkbox" class="linkCb" value="' + SS.esc(s.id) + '"' + (checked[s.id] ? ' checked' : '') +
+            ' style="width:18px;height:18px;min-width:18px;accent-color:var(--primary);cursor:pointer">' +
+          SS.photoAvatar(s.photo, s.firstName + ' ' + s.lastName, 'sm') +
+          '<div style="flex:1;min-width:0"><b style="font-size:.86rem">' + SS.esc(s.firstName + ' ' + s.lastName) + '</b>' +
+            '<div class="text-muted" style="font-size:.72rem">' + SS.esc(s.admissionNo || '') + '</div></div>' +
+          '<span class="badge badge-muted">' + SS.esc(courseName(s.courseId)) + '</span>' +
+        '</label>';
+      }).join('');
+    }
+    listEl.innerHTML = listHtml('');
+    searchEl.addEventListener('input', SS.debounce(function () {
+      /* preserve current checkbox state across re-renders */
+      listEl.querySelectorAll('.linkCb').forEach(function (cb) {
+        if (cb.checked) checked[cb.value] = true;
+        else delete checked[cb.value];
+      });
+      listEl.innerHTML = listHtml(searchEl.value);
+    }, 200));
+
+    function saveLinks(closeFn) {
+      var ids = {};
+      root.querySelectorAll('.linkCb:checked').forEach(function (cb) { ids[cb.value] = true; });
+      var jobs = [SSDB.update('parents/' + p.id, { studentIds: ids })];
+      students.forEach(function (s) {
+        if (ids[s.id] && s.parentId !== p.id) jobs.push(SSDB.update('students/' + s.id, { parentId: p.id }));
+        else if (!ids[s.id] && s.parentId === p.id) jobs.push(SSDB.update('students/' + s.id, { parentId: '' }));
+      });
+      Promise.all(jobs).then(function () {
+        SS.toast('Links saved — ' + Object.keys(ids).length + ' student(s) linked to ' + p.name, 'success');
+        SS.audit(user, 'update parent student links', p.name);
+        closeFn(); load();
+      }).catch(function (e) { SS.toast(e.message || 'Could not save links', 'error'); });
+    }
+  }
+
+  document.getElementById('addBtn').addEventListener('click', function () { openModal(null); });
+
+  load();
+});
+</script>
+</body>
+</html>

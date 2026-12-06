@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | SSICE Parent</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="dashboard">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Welcome — here is how your children are doing at SSICE</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <a class="btn btn-ghost btn-sm" href="notices.html"><i class="fa-solid fa-bullhorn"></i> Notices</a>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="kpiStrip" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+        <div class="stat-card"><span class="stat-icon soft"><i class="fa-solid fa-children"></i></span><div><div class="stat-value" id="kChildren">—</div><div class="stat-label">Children</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(220,38,38,.12);color:var(--danger)"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><div class="stat-value" id="kFees">—</div><div class="stat-label">Total Fees Due</div></div></div>
+        <div class="stat-card"><span class="stat-icon soft" style="background:rgba(22,163,74,.12);color:var(--success)"><i class="fa-solid fa-chart-line"></i></span><div><div class="stat-value" id="kAtt">—</div><div class="stat-label">Avg Attendance (30 days)</div></div></div>
+      </div>
+
+      <h3 style="font-size:1.1rem" class="mb-2">My Children</h3>
+      <div class="grid-2" id="childrenGrid" style="gap:20px">
+        <div class="data-card"><div class="skeleton" style="height:250px;border-radius:12px"></div></div>
+        <div class="data-card"><div class="skeleton" style="height:250px;border-radius:12px"></div></div>
+      </div>
+
+      <div class="data-card mt-4">
+        <div class="flex between mb-2">
+          <h3 style="font-size:1.05rem">Institute Notices</h3>
+          <a class="btn btn-ghost btn-sm" href="notices.html">View all</a>
+        </div>
+        <div id="noticesPreview"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/parent.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['parent'], 'login.html');
+  if (!user) return;
+
+  var childrenGrid = document.getElementById('childrenGrid');
+  var noticesBox = document.getElementById('noticesPreview');
+
+  /* ---------- parent + children ---------- */
+  var me = null;
+  try { me = await SSDB.get('parents/' + user.refId); } catch (e) { me = null; }
+  var childIds = (me && me.studentIds) ? Object.keys(me.studentIds) : [];
+
+  function kidsEmpty() {
+    return (me === null)
+      ? SS.empty('fa-user-slash', 'Parent profile not found — contact institute office')
+      : SS.empty('fa-children', 'No children linked — contact institute office');
+  }
+  function fullName(s) { return ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.admissionNo || 'Student'; }
+  function pctTxt(p) { return (Math.round(SS.num(p) * 10) / 10) + '%'; }
+
+  /* Attendance window = last 30 days (today - 29 .. today).
+     Present + Late count as attended; approved leave is excluded from the denominator. */
+  function att30(recs) {
+    var from = new Date(); from.setDate(from.getDate() - 29);
+    var fromKey = from.getFullYear() + '-' + String(from.getMonth() + 1).padStart(2, '0') + '-' + String(from.getDate()).padStart(2, '0');
+    var todayKey = SS.today();
+    var p = 0, a = 0, l = 0, lv = 0;
+    (recs || []).forEach(function (r) {
+      var d = String(r.id || '');
+      if (d < fromKey || d > todayKey) return;
+      if (r.status === 'present') p++;
+      else if (r.status === 'absent') a++;
+      else if (r.status === 'late') l++;
+      else if (r.status === 'leave') lv++;
+    });
+    var considered = p + a + l;
+    return { p: p, a: a, l: l, lv: lv, pct: considered ? Math.round((p + l) / considered * 100) : null };
+  }
+
+  var studentRecs = [];
+  if (me && childIds.length) {
+    studentRecs = await Promise.all(childIds.map(function (id) {
+      return SSDB.get('students/' + id).catch(function () { return null; });
+    }));
+  }
+  var children = [];
+  childIds.forEach(function (id, i) { if (studentRecs[i]) children.push(Object.assign({ id: id }, studentRecs[i])); });
+
+  if (!me || !children.length) {
+    childrenGrid.innerHTML = kidsEmpty();
+    document.getElementById('kChildren').textContent = '0';
+    document.getElementById('kFees').textContent = SS.money(0);
+    document.getElementById('kAtt').textContent = '—';
+  }
+
+  /* ---------- shared collections ---------- */
+  var courses = [], batches = [], fees = [], payments = [], results = [], notices = [];
+  var lists = await Promise.all([
+    SSDB.list('courses').catch(function () { return []; }),
+    SSDB.list('batches').catch(function () { return []; }),
+    SSDB.list('fees').catch(function () { return []; }),
+    SSDB.list('feePayments').catch(function () { return []; }),
+    SSDB.list('results').catch(function () { return []; }),
+    SSDB.list('notices').catch(function () { return []; })
+  ]);
+  courses = lists[0]; batches = lists[1]; fees = lists[2]; payments = lists[3]; results = lists[4]; notices = lists[5];
+
+  var attByChild = {};
+  await Promise.all(children.map(function (c) {
+    return SSDB.list('attendance/' + c.id)
+      .then(function (r) { attByChild[c.id] = r || []; })
+      .catch(function () { attByChild[c.id] = []; });
+  }));
+
+  function courseOf(id) { return courses.find(function (c) { return c.id === id; }) || null; }
+  function batchOf(id) { return batches.find(function (b) { return b.id === id; }) || null; }
+  function feeInfo(sid) {
+    var recs = fees.filter(function (f) { return f.studentId === sid; });
+    var total = 0; recs.forEach(function (f) { total += SS.num(f.totalFees); });
+    var paid = 0; payments.forEach(function (p) { if (p.studentId === sid) paid += SS.num(p.amount); });
+    var balance = Math.max(total - paid, 0);
+    var status = recs.length ? recs[0].status : (total > 0 ? (balance <= 0 ? 'paid' : (paid > 0 ? 'partial' : 'unpaid')) : '');
+    return { rec: recs[0] || null, total: total, paid: paid, balance: balance, status: status };
+  }
+  function latestResult(sid) {
+    var rs = results.filter(function (r) { return r.studentId === sid && r.published; })
+      .sort(function (a, b) { return String(b.declaredAt || '').localeCompare(String(a.declaredAt || '')); });
+    return rs[0] || null;
+  }
+
+  /* ---------- child cards ---------- */
+  function cardHtml(s) {
+    var name = fullName(s);
+    var course = courseOf(s.courseId);
+    var batch = batchOf(s.batchId);
+    var a = att30(attByChild[s.id] || []);
+    var f = feeInfo(s.id);
+    var r = latestResult(s.id);
+
+    var attColor = a.pct === null ? 'text-muted' : (a.pct >= 75 ? 'text-success' : (a.pct >= 50 ? 'text-warn' : 'text-danger'));
+    var attSub = (a.p || a.a || a.l) ? (a.p + ' present · ' + a.a + ' absent · ' + a.l + ' late') : 'No data in last 30 days';
+    var hasFee = !!f.rec || f.total > 0;
+    var feeVal = hasFee ? SS.money(f.balance) : '—';
+    var feeCls = hasFee ? (f.balance > 0 ? 'text-danger' : 'text-success') : 'text-muted';
+    var resVal = r ? SS.gradeBadge(r.grade) : '<span class="text-muted">—</span>';
+    var resSub = r ? SS.esc(r.examName || '') + ' · ' + pctTxt(r.percentage) : 'No published results yet';
+
+    return `
+      <div class="data-card">
+        <div class="flex gap-2" style="align-items:center;margin-bottom:10px">
+          ${SS.photoAvatar(s.photo, name, 'lg')}
+          <div style="min-width:0;flex:1">
+            <h3 style="font-size:1.08rem;margin:0 0 2px">${SS.esc(name)}</h3>
+            <div class="text-muted" style="font-size:.8rem">${SS.esc(s.admissionNo || '—')}${s.rollNo ? ' · Roll ' + SS.esc(s.rollNo) : ''}</div>
+          </div>
+          ${SS.statusBadge(s.status || 'active')}
+        </div>
+        <div class="fee-row"><span class="text-muted" style="font-size:.85rem"><i class="fa-solid fa-book-open" style="width:18px;display:inline-block;text-align:center"></i> Course</span>
+          <b style="text-align:right">${course ? SS.esc(course.name) : '—'}${batch ? '<div class="text-muted" style="font-size:.74rem;font-weight:500">' + SS.esc(batch.name) + (batch.timing ? ' · ' + SS.esc(batch.timing) : '') + '</div>' : ''}</b></div>
+        <div class="fee-row"><span class="text-muted" style="font-size:.85rem"><i class="fa-solid fa-calendar-check" style="width:18px;display:inline-block;text-align:center"></i> Attendance (30 days)</span>
+          <b style="text-align:right"><span class="${attColor}">${a.pct === null ? '—' : a.pct + '%'}</span><div class="text-muted" style="font-size:.74rem;font-weight:500">${attSub}</div></b></div>
+        <div class="fee-row"><span class="text-muted" style="font-size:.85rem"><i class="fa-solid fa-indian-rupee-sign" style="width:18px;display:inline-block;text-align:center"></i> Fees Balance</span>
+          <b style="text-align:right" class="${feeCls}">${feeVal}</b></div>
+        <div class="fee-row"><span class="text-muted" style="font-size:.85rem"><i class="fa-solid fa-ranking-star" style="width:18px;display:inline-block;text-align:center"></i> Latest Result</span>
+          <b style="text-align:right">${resVal}<div class="text-muted" style="font-size:.74rem;font-weight:500">${resSub}</div></b></div>
+        <div class="mt-3"><a class="btn btn-primary btn-sm btn-block" href="child-profile.html?sid=${encodeURIComponent(s.id)}"><i class="fa-solid fa-id-card"></i> View Profile</a></div>
+      </div>`;
+  }
+
+  function renderKpis() {
+    document.getElementById('kChildren').setAttribute('data-count', children.length);
+    SS.animateCounters(document.getElementById('kpiStrip'));
+    var due = 0;
+    children.forEach(function (s) { due += feeInfo(s.id).balance; });
+    document.getElementById('kFees').textContent = SS.money(due);
+    var tp = 0, tc = 0;
+    children.forEach(function (s) {
+      var a = att30(attByChild[s.id] || []);
+      tp += a.p + a.l; tc += (a.p + a.a + a.l);
+    });
+    document.getElementById('kAtt').textContent = tc ? Math.round(tp / tc * 100) + '%' : '—';
+  }
+
+  /* ---------- notices preview (audience: parents | all | public) ---------- */
+  function renderNotices() {
+    var vis = notices.filter(function (n) {
+      return n.active !== false && ['parents', 'all', 'public'].indexOf(n.audience) !== -1;
+    });
+    vis.sort(function (a, b) {
+      if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+      return String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''));
+    });
+    var top = vis.slice(0, 4);
+    noticesBox.innerHTML = top.length ? top.map(function (n) {
+      return `
+        <div class="fee-row">
+          <div style="min-width:0">
+            <b style="font-size:.9rem">${SS.esc(n.title)}</b>
+            <div class="text-muted" style="font-size:.76rem">${SS.dateFmt(n.date || n.createdAt)} · ${SS.esc(n.audience || '')}</div>
+          </div>
+          ${n.pinned ? '<span class="badge badge-primary"><i class="fa-solid fa-thumbtack"></i> Pinned</span>' : ''}
+        </div>`;
+    }).join('') : SS.empty('fa-bullhorn', 'No notices for parents right now');
+  }
+
+  if (children.length) {
+    renderKpis();
+    childrenGrid.innerHTML = children.map(cardHtml).join('');
+  }
+  renderNotices();
+});
+</script>
+</body>
+</html>

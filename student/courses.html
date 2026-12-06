@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Courses | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.syl-list{list-style:none;padding:0;margin:6px 0 0}
+.syl-list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+.syl-list li:last-child{border-bottom:none}
+.syl-list li i{color:var(--success);margin-top:3px}
+.info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+@media(max-width:768px){.info-grid{grid-template-columns:repeat(2,1fr)}}
+.info-box{background:var(--surface-2);border-radius:14px;padding:12px 14px}
+.info-box .ib-k{font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+.info-box .ib-v{font-weight:800;font-family:var(--font-head);font-size:.98rem;margin-top:3px}
+.batch-line{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);font-size:.9rem}
+.batch-line:last-child{border-bottom:none}
+.batch-line i{width:36px;height:36px;min-width:36px;border-radius:11px;background:rgba(108,59,255,.1);color:var(--primary);display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body data-page="courses">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>My Courses</h1>
+          <p>Your enrolled course, syllabus and batch details</p>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="data-card" id="courseCard">
+          <div class="spinner-wrap"><div class="spinner"></div></div>
+        </div>
+        <div class="data-card" id="batchCard">
+          <div class="spinner-wrap"><div class="spinner"></div></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/student.js?v=205"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+
+  let courses = [], batches = [], students = [];
+  try {
+    [courses, batches, students] = await Promise.all([SSDB.list('courses'), SSDB.list('batches'), SSDB.list('students')]);
+  } catch (e) { /* render empty states below */ }
+
+  const course = courses.find(c => c.id === me.courseId) || null;
+  const batch = batches.find(b => b.id === me.batchId) || null;
+  const classmates = students.filter(s => s.batchId === me.batchId);
+
+  /* ---- course card ---- */
+  const courseCard = document.getElementById('courseCard');
+  if (!course) {
+    courseCard.innerHTML = '<h3 class="mb-2" style="font-size:1.05rem">My Course</h3>' +
+      SS.empty('fa-book-open', 'No course assigned yet — please contact the institute office.');
+  } else {
+    const subs = String(course.subjects || '').split(',').map(s => s.trim()).filter(Boolean);
+    const syl = String(course.syllabus || '').split('\n').map(s => s.trim()).filter(Boolean);
+    const subsHtml = subs.length
+      ? '<div class="flex gap-2 wrap" style="margin-top:10px">' + subs.map(s => '<span class="chip">' + SS.esc(s) + '</span>').join('') + '</div>'
+      : '<p class="form-hint">Subjects not listed yet.</p>';
+    const sylHtml = syl.length
+      ? '<ul class="syl-list">' + syl.map(s => '<li><i class="fa-solid fa-circle-check"></i><span>' + SS.esc(s) + '</span></li>').join('') + '</ul>'
+      : SS.empty('fa-list', 'Syllabus not published yet');
+    courseCard.innerHTML =
+      '<div class="flex between wrap gap-2 mb-2">' +
+      '<div><span class="badge badge-primary">' + SS.esc(course.code || 'COURSE') + '</span> ' +
+      '<h2 style="display:inline;font-size:1.2rem;font-family:var(--font-head);margin-left:8px">' + SS.esc(course.name || '') + '</h2></div>' +
+      SS.statusBadge(me.status) + '</div>' +
+      '<div class="info-grid">' +
+      '<div class="info-box"><div class="ib-k">Duration</div><div class="ib-v">' + SS.num(course.durationMonths) + ' Months</div></div>' +
+      '<div class="info-box"><div class="ib-k">Course Fees</div><div class="ib-v">' + SS.money(course.fees) + '</div></div>' +
+      '<div class="info-box"><div class="ib-k">Category</div><div class="ib-v">' + SS.esc(course.category || '—') + '</div></div>' +
+      '<div class="info-box"><div class="ib-k">Your Session</div><div class="ib-v">' + SS.esc(me.session || '—') + '</div></div>' +
+      '</div>' +
+      (course.description ? '<p style="font-size:.9rem;color:var(--text-muted)">' + SS.nl2br(course.description) + '</p>' : '') +
+      '<h3 style="font-size:.98rem;margin-top:18px"><i class="fa-solid fa-list-check" style="color:var(--primary)"></i> Syllabus</h3>' + sylHtml +
+      '<h3 style="font-size:.98rem;margin-top:18px"><i class="fa-solid fa-layer-group" style="color:var(--primary)"></i> Subjects</h3>' + subsHtml;
+  }
+
+  /* ---- batch card ---- */
+  const batchCard = document.getElementById('batchCard');
+  if (!batch) {
+    batchCard.innerHTML = '<h3 class="mb-2" style="font-size:1.05rem">My Batch</h3>' +
+      SS.empty('fa-users', 'You are not assigned to a batch yet.');
+  } else {
+    batchCard.innerHTML =
+      '<h3 class="mb-2" style="font-size:1.05rem">My Batch</h3>' +
+      '<div style="font-family:var(--font-head);font-weight:800;font-size:1.08rem;margin-bottom:8px">' + SS.esc(batch.name || '') + '</div>' +
+      '<div class="batch-line"><i class="fa-solid fa-clock"></i><div><b>Timing</b><div class="text-muted" style="font-size:.8rem">' + SS.esc(batch.timing || '—') + '</div></div></div>' +
+      '<div class="batch-line"><i class="fa-solid fa-calendar-day"></i><div><b>Start Date</b><div class="text-muted" style="font-size:.8rem">' + (batch.startDate ? SS.dateFmt(batch.startDate) : '—') + '</div></div></div>' +
+      '<div class="batch-line"><i class="fa-solid fa-user-graduate"></i><div><b>Students in Batch</b><div class="text-muted" style="font-size:.8rem">' + classmates.length + (batch.capacity ? ' of ' + SS.num(batch.capacity) + ' seats' : '') + '</div></div></div>' +
+      '<div class="batch-line"><i class="fa-solid fa-circle-check"></i><div><b>Status</b><div class="text-muted" style="font-size:.8rem">' + SS.statusBadge(batch.active === false ? 'inactive' : 'active') + '</div></div></div>';
+  }
+});
+</script>
+</body>
+</html>

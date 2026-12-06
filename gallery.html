@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gallery | SSICE Institute</title>
+<meta name="description" content="Photo gallery of S.S. Institute of Computer Education (SSICE), Kasganj — campus, computer labs, classrooms and events. Grow Your Career With Technology.">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+<link rel="stylesheet" href="assets/css/style.css?v=205">
+<style>
+  .hero.page-hero{padding:66px 0 58px}
+  .hero.page-hero .hero-title{font-size:clamp(1.9rem,3.8vw,2.7rem);margin:18px 0 12px}
+  .g-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:1024px){.g-grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:640px){.g-grid{grid-template-columns:1fr}}
+  .g-item{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;cursor:pointer;background:var(--grad);box-shadow:var(--shadow);border:none;padding:0;text-align:left;transition:transform .2s,box-shadow .2s;outline-offset:3px}
+  .g-item:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+  .g-item:hover .g-img{transform:scale(1.06)}
+  .g-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;background:var(--grad)}
+  .g-fallback i{font-size:2.2rem;opacity:.55}
+  .g-fallback span{font-size:.82rem;font-weight:600;opacity:.85;padding:0 14px;text-align:center}
+  .g-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+  .g-cap{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 12px;background:linear-gradient(180deg,transparent,rgba(16,10,32,.88));color:#fff;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+  .g-cap b{font-size:.88rem;font-family:var(--font-head);display:block}
+  .g-cap span{font-size:.7rem;opacity:.8;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+  .lb-stage{position:relative;border-radius:14px;overflow:hidden;background:#100A20;aspect-ratio:16/10;box-shadow:var(--shadow)}
+  .lb-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:rgba(255,255,255,.85);background:var(--grad)}
+  .lb-fallback i{font-size:2.6rem;opacity:.6}
+  .lb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+<header class="site-header" id="siteHeader"></header>
+
+<main>
+  <!-- ═══ PAGE HERO ═══ -->
+  <section class="hero page-hero">
+    <div class="floating-shape s1"></div>
+    <div class="floating-shape s2"></div>
+    <div class="floating-shape s3"></div>
+    <div class="container">
+      <div class="hero-content">
+        <span class="hero-badge"><span class="dot"></span> Campus · Labs · Events</span>
+        <h1 class="hero-title">LIFE AT SSICE — <span class="grad-text grad-light">PHOTO GALLERY</span></h1>
+        <p class="hero-sub">Take a look inside our campus, computer labs, classrooms and celebrations.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ GALLERY ═══ -->
+  <section class="section">
+    <div class="container">
+      <div class="toolbar">
+        <div class="flex gap-1 wrap" id="galleryChips" role="group" aria-label="Filter photos by category"></div>
+        <span class="spacer" style="flex:1"></span>
+        <span class="table-count" id="galleryCount"></span>
+      </div>
+      <div class="g-grid" id="galleryGrid" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="siteFooter"></footer>
+<a class="whatsapp-float" href="https://wa.me/917983376963" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="assets/js/firebase-config.js?v=205"></script>
+<script src="assets/js/firebase-init.js?v=205"></script>
+<script src="assets/js/demo-data.js?v=205"></script>
+<script src="assets/js/ssice.js?v=205"></script>
+<script src="assets/js/main.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var grid = document.getElementById('galleryGrid');
+  var chipsEl = document.getElementById('galleryChips');
+  var countEl = document.getElementById('galleryCount');
+  var state = { all: [], cat: 'All' };
+  var cur = 0;
+
+  function filtered() {
+    return state.all.filter(function (g) {
+      return state.cat === 'All' || (g.category || 'Campus') === state.cat;
+    });
+  }
+
+  function skeletons(n) {
+    var h = '';
+    for (var i = 0; i < n; i++) h += '<div class="skeleton" style="aspect-ratio:4/3;border-radius:16px"></div>';
+    return h;
+  }
+
+  function renderChips(cats) {
+    chipsEl.innerHTML = cats.map(function (cat) {
+      return '<button type="button" class="chip' + (state.cat === cat ? ' active' : '') + '" data-cat="' + SS.esc(cat) + '">' + SS.esc(cat) + '</button>';
+    }).join('');
+    chipsEl.querySelectorAll('.chip').forEach(function (ch) {
+      ch.addEventListener('click', function () {
+        state.cat = ch.getAttribute('data-cat');
+        renderChips(cats);
+        renderGrid();
+      });
+    });
+  }
+
+  function renderGrid() {
+    var list = filtered();
+    countEl.textContent = list.length ? list.length + ' photo' + (list.length === 1 ? '' : 's') : '';
+    if (!state.all.length) { grid.innerHTML = SS.empty('fa-images', 'No photos available right now.'); return; }
+    if (!list.length) { grid.innerHTML = SS.empty('fa-images', 'No photos in this category yet.'); return; }
+
+    grid.innerHTML = list.map(function (g, i) {
+      var title = g.title || 'SSICE';
+      var cat = g.category || 'Campus';
+      return '<button type="button" class="g-item" data-i="' + i + '" aria-label="Open photo: ' + SS.esc(title) + '" data-aos="fade-up" data-aos-delay="' + Math.min(i * 50, 250) + '">' +
+        '<div class="g-fallback"><i class="fa-solid fa-image"></i><span>' + SS.esc(title) + '</span></div>' +
+        '<img class="g-img" src="' + SS.esc(g.imagePath || '') + '" alt="' + SS.esc(title) + '" loading="lazy" onerror="this.style.display=\'none\'">' +
+        '<div class="g-cap"><b>' + SS.esc(title) + '</b><span>' + SS.esc(cat) + '</span></div>' +
+        '</button>';
+    }).join('');
+
+    grid.querySelectorAll('.g-item').forEach(function (item) {
+      item.addEventListener('click', function () { openLightbox(Number(item.getAttribute('data-i'))); });
+    });
+    if (typeof AOS !== 'undefined') AOS.refreshHard();
+  }
+
+  /* ---------- lightbox ---------- */
+  function applyLightbox(modal, idx, list) {
+    cur = (idx + list.length) % list.length;
+    var g = list[cur];
+    var img = modal.querySelector('.lb-img');
+    var fb = modal.querySelector('.lb-fallback span');
+    var title = modal.querySelector('.lb-title');
+    var count = modal.querySelector('.lb-count');
+    img.style.display = '';
+    img.src = g.imagePath || '';
+    img.alt = g.title || 'SSICE photo';
+    if (fb) fb.textContent = g.title || 'SSICE';
+    if (title) title.textContent = g.title || 'SSICE Photo';
+    if (count) count.textContent = (cur + 1) + ' / ' + list.length + ' · ' + (g.category || 'Campus');
+  }
+
+  function openLightbox(idx) {
+    var list = filtered();
+    if (!list.length) return;
+    var g = list[idx] || list[0];
+    var m = SS.modal({
+      title: 'SSICE Gallery',
+      size: 'lg',
+      body:
+        '<div class="lb-stage">' +
+          '<div class="lb-fallback"><i class="fa-solid fa-image"></i><span>' + SS.esc(g.title || 'SSICE') + '</span></div>' +
+          '<img class="lb-img" src="' + SS.esc(g.imagePath || '') + '" alt="' + SS.esc(g.title || 'SSICE photo') + '" onerror="this.style.display=\'none\'">' +
+        '</div>' +
+        '<div class="flex between wrap gap-2 mt-2">' +
+          '<b class="lb-title" style="font-family:var(--font-head)">' + SS.esc(g.title || 'SSICE Photo') + '</b>' +
+          '<span class="lb-count text-muted" style="font-size:.84rem">' + (idx + 1) + ' / ' + list.length + ' · ' + SS.esc(g.category || 'Campus') + '</span>' +
+        '</div>',
+      actions: [
+        { label: 'Previous', cls: 'btn-outline', icon: 'fa-angle-left', onClick: function (close, modal) { applyLightbox(modal, cur - 1, list); } },
+        { label: 'Next', cls: 'btn-primary', icon: 'fa-angle-right', onClick: function (close, modal) { applyLightbox(modal, cur + 1, list); } }
+      ],
+      onClose: function () { document.removeEventListener('keydown', keyFn); }
+    });
+    cur = idx;
+
+    function keyFn(e) {
+      if (e.key === 'ArrowLeft') applyLightbox(m.modal, cur - 1, list);
+      else if (e.key === 'ArrowRight') applyLightbox(m.modal, cur + 1, list);
+    }
+    document.addEventListener('keydown', keyFn);
+  }
+
+  /* ---------- load ---------- */
+  grid.innerHTML = skeletons(6);
+  try {
+    state.all = await SSDB.list('gallery');
+    var cats = ['All'], seen = {};
+    state.all.forEach(function (g) {
+      var k = g.category || 'Campus';
+      if (!seen[k]) { seen[k] = 1; cats.push(k); }
+    });
+    renderChips(cats);
+    renderGrid();
+  } catch (e) {
+    console.error(e);
+    grid.innerHTML = SS.empty('fa-triangle-exclamation', 'Could not load gallery. Please refresh the page.');
+    SS.toast(e.message || 'Failed to load gallery', 'error');
+  }
+});
+</script>
+</body>
+</html>

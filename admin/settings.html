@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="settings">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p>Website content, user accounts, backups &amp; security</p>
+        </div>
+      </div>
+
+      <div class="tabs" id="setTabs" role="tablist">
+        <button class="tab active" data-tab="info" role="tab"><i class="fa-solid fa-building-columns"></i> Institute Info</button>
+        <button class="tab" data-tab="photos" role="tab"><i class="fa-solid fa-images"></i> Website Photos</button>
+        <button class="tab" data-tab="users" role="tab"><i class="fa-solid fa-users-gear"></i> User Management</button>
+        <button class="tab" data-tab="backup" role="tab"><i class="fa-solid fa-database"></i> Backup &amp; Restore</button>
+        <button class="tab" data-tab="security" role="tab"><i class="fa-solid fa-shield-halved"></i> Security</button>
+      </div>
+
+      <!-- ═══ INSTITUTE INFO ═══ -->
+      <section id="tab-info">
+        <div class="data-card" style="max-width:900px">
+          <h3 style="font-size:1.05rem" class="mb-3">Website &amp; Institute Details</h3>
+          <form id="instForm" novalidate>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="sName">Institute Name <span class="required">*</span></label>
+                <input class="input" id="sName" name="name" placeholder="S.S. Institute of Computer Education">
+              </div>
+              <div class="form-group">
+                <label for="sShort">Short Name</label>
+                <input class="input" id="sShort" name="shortName" placeholder="SSICE">
+              </div>
+              <div class="form-group">
+                <label for="sTagline">Tagline</label>
+                <input class="input" id="sTagline" name="tagline" placeholder="Grow Your Career With Technology.">
+              </div>
+              <div class="form-group full">
+                <label for="sAddress">Address</label>
+                <textarea class="textarea" id="sAddress" name="address" rows="2" placeholder="Near Vivan International School, Mandawali Chauraha, Kasganj…"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="sPhone">Phone</label>
+                <input class="input" id="sPhone" name="phone" placeholder="+91 7983376963">
+              </div>
+              <div class="form-group">
+                <label for="sEmail">Email</label>
+                <input type="email" class="input" id="sEmail" name="email" placeholder="office.ssice@gmail.com">
+              </div>
+              <div class="form-group">
+                <label for="sWebsite">Website</label>
+                <input class="input" id="sWebsite" name="website" placeholder="ssice.in">
+              </div>
+              <div class="form-group">
+                <label for="sMap">Google Maps Query</label>
+                <input class="input" id="sMap" name="mapQuery" placeholder="Mandawali Chauraha Kasganj Uttar Pradesh 207403">
+                <div class="form-hint mt-1">Used to build the maps embed URL on the website.</div>
+              </div>
+              <div class="form-group full">
+                <label for="sAbout">About (shown on About page)</label>
+                <textarea class="textarea" id="sAbout" name="about" rows="4" placeholder="Institute introduction, mission, achievements…"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="sSession">Session Year</label>
+                <input class="input" id="sSession" name="sessionYear" placeholder="2025-26">
+              </div>
+              <div class="form-group">
+                <label for="sPassing">Passing Percentage</label>
+                <input type="number" class="input" id="sPassing" name="passingPercent" min="0" max="100" placeholder="33">
+              </div>
+              <div class="form-group full">
+                <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
+                  <input type="checkbox" id="sAdmOpen" name="admissionOpen" style="width:18px;height:18px;accent-color:var(--primary)">
+                  Admissions open (shows "Apply Now" banner on the website)
+                </label>
+              </div>
+            </div>
+            <div class="flex gap-2 mt-3">
+              <button type="submit" class="btn btn-primary" id="instSave"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ═══ WEBSITE PHOTOS ═══ -->
+      <section id="tab-photos" hidden>
+
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-swatchbook text-accent"></i> Main Website Images</h3>
+            <button class="btn btn-primary btn-sm" id="siteImgSave"><i class="fa-solid fa-floppy-disk"></i> Save Images</button>
+          </div>
+          <p class="text-muted" style="font-size:.86rem">These photos appear on the public website. Upload a photo from your computer or paste an image URL — then press <b>Save Images</b>. Changes appear on the website instantly.</p>
+          <div class="form-hint mt-1 mb-3">Uploads are automatically resized &amp; compressed. Best size: hero/about ~1200px wide, logo ~200px tall (square PNG/SVG).</div>
+          <div class="form-hint mt-1 mb-3" id="siteImgProg"></div>
+          <div class="grid-3" style="gap:16px;align-items:stretch">
+
+            <div class="site-img-slot" data-key="logo" style="border:1.5px dashed var(--border);border-radius:16px;padding:14px;background:var(--surface)">
+              <div style="height:120px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px">
+                <img class="si-preview" alt="Logo preview" style="max-width:92%;max-height:110px;object-fit:contain">
+              </div>
+              <b><i class="fa-solid fa-star-of-life text-accent"></i> Logo</b>
+              <div class="text-muted" style="font-size:.78rem;margin:2px 0 10px">Navbar, footer &amp; all portals</div>
+              <input class="input si-url" placeholder="Paste image URL…" style="margin-bottom:8px">
+              <div class="flex gap-1 wrap">
+                <button type="button" class="btn btn-ghost btn-sm si-upload"><i class="fa-solid fa-upload"></i> Upload</button>
+                <button type="button" class="btn btn-ghost btn-sm si-reset"><i class="fa-solid fa-rotate-left"></i> Default</button>
+              </div>
+              <input type="file" class="si-file" accept="image/*" hidden>
+            </div>
+
+            <div class="site-img-slot" data-key="hero" style="border:1.5px dashed var(--border);border-radius:16px;padding:14px;background:var(--surface)">
+              <div style="height:120px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px">
+                <img class="si-preview" alt="Hero image preview" style="max-width:92%;max-height:110px;object-fit:cover;border-radius:10px">
+              </div>
+              <b><i class="fa-solid fa-image text-accent"></i> Hero Image</b>
+              <div class="text-muted" style="font-size:.78rem;margin:2px 0 10px">About page — students banner</div>
+              <input class="input si-url" placeholder="Paste image URL…" style="margin-bottom:8px">
+              <div class="flex gap-1 wrap">
+                <button type="button" class="btn btn-ghost btn-sm si-upload"><i class="fa-solid fa-upload"></i> Upload</button>
+                <button type="button" class="btn btn-ghost btn-sm si-reset"><i class="fa-solid fa-rotate-left"></i> Default</button>
+              </div>
+              <input type="file" class="si-file" accept="image/*" hidden>
+            </div>
+
+            <div class="site-img-slot" data-key="about" style="border:1.5px dashed var(--border);border-radius:16px;padding:14px;background:var(--surface)">
+              <div style="height:120px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px">
+                <img class="si-preview" alt="About image preview" style="max-width:92%;max-height:110px;object-fit:cover;border-radius:10px">
+              </div>
+              <b><i class="fa-solid fa-building text-accent"></i> About / Campus Image</b>
+              <div class="text-muted" style="font-size:.78rem;margin:2px 0 10px">Home &amp; About page — institute photo</div>
+              <input class="input si-url" placeholder="Paste image URL…" style="margin-bottom:8px">
+              <div class="flex gap-1 wrap">
+                <button type="button" class="btn btn-ghost btn-sm si-upload"><i class="fa-solid fa-upload"></i> Upload</button>
+                <button type="button" class="btn btn-ghost btn-sm si-reset"><i class="fa-solid fa-rotate-left"></i> Default</button>
+              </div>
+              <input type="file" class="si-file" accept="image/*" hidden>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="data-card mt-3">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-images text-accent"></i> Gallery Photos <span class="badge badge-info" id="galCount">0</span></h3>
+            <button class="btn btn-primary btn-sm" id="galAdd"><i class="fa-solid fa-plus"></i> Add Photo</button>
+          </div>
+          <p class="text-muted" style="font-size:.86rem">Photos shown on the public Gallery page. You can add, replace or delete any photo — categories are used as filters on the website.</p>
+          <div class="table-wrap mt-2">
+            <table class="data-table">
+              <thead><tr><th style="width:90px">Photo</th><th>Title</th><th>Category</th><th>Actions</th></tr></thead>
+              <tbody id="galBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ═══ USER MANAGEMENT ═══ -->
+      <section id="tab-users" hidden>
+        <div class="data-card">
+          <div class="flex between mb-2">
+            <h3 style="font-size:1.05rem">Login Accounts</h3>
+            <button class="btn btn-ghost btn-sm" id="usersRefresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Created</th><th>Linked Record (refId)</th><th>Actions</th></tr></thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+          <p class="form-hint mt-2"><i class="fa-solid fa-circle-info"></i> Deleting an account record removes portal access. In Firebase mode the Auth entry itself remains — remove it from the Firebase console if needed.</p>
+        </div>
+      </section>
+
+      <!-- ═══ BACKUP & RESTORE ═══ -->
+      <section id="tab-backup" hidden>
+        <div class="grid-2" style="gap:18px;align-items:start">
+
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-cloud-arrow-down text-accent"></i> Download JSON Backup</h3>
+            <p class="text-muted mt-1" style="font-size:.86rem">Exports every database section — courses, students, fees, results, settings and more — into one JSON file you can keep safely.</p>
+            <div class="form-hint mt-2 mb-3" id="backupProg"></div>
+            <button class="btn btn-primary" id="backupBtn"><i class="fa-solid fa-download"></i> Download Backup</button>
+          </div>
+
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-cloud-arrow-up text-accent"></i> Restore From Backup</h3>
+            <p class="text-muted mt-1" style="font-size:.86rem">Upload a SSICE backup JSON file. Existing records in the included sections will be <b>overwritten</b>.</p>
+            <div class="form-group mt-2">
+              <input type="file" class="input" id="restoreFile" accept=".json,application/json">
+            </div>
+            <div class="form-hint mt-1 mb-3" id="restoreProg"></div>
+            <button class="btn btn-danger" id="restoreBtn" disabled><i class="fa-solid fa-upload"></i> Restore Now</button>
+          </div>
+
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-seedling text-accent"></i> Seed Sample Data</h3>
+            <p class="text-muted mt-1" style="font-size:.86rem">Writes the institute identity (name, address, phone etc.) and basic counters into a fresh database. No demo content is added.</p>
+            <div class="form-hint mt-1 mb-3" id="seedProg"></div>
+            <pre id="seedLog" hidden style="max-height:220px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.74rem;line-height:1.7;margin:0 0 12px"></pre>
+            <button class="btn btn-ghost" id="seedBtn"><i class="fa-solid fa-flask"></i> Seed Institute Info</button>
+            <div class="form-hint mt-2" id="seedUnavailable" hidden>Demo seed data is not available in this build (demo-data.js missing).</div>
+          </div>
+
+          <div class="data-card" style="border:1px dashed var(--primary);">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-cloud-arrow-down text-accent"></i> Import Old Website Data</h3>
+            <p class="text-muted mt-1" style="font-size:.86rem">One-click copy from the old Practice Zone website (S.S. Quiz Orbit — same Firebase project): <b>students + login accounts</b>, <b>online exams + MCQ questions</b> and <b>result history</b>. The old website is not touched — this only copies data into SSICE. Duplicates are skipped automatically, so it is safe to run again.</p>
+            <div class="form-hint mt-1 mb-3" id="oldImportProg"></div>
+            <pre id="oldImportLog" hidden style="max-height:220px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.74rem;line-height:1.7;margin:0 0 12px"></pre>
+            <button class="btn btn-primary" id="oldImportBtn"><i class="fa-solid fa-file-import"></i> Import Old Data</button>
+            <div class="form-hint mt-2" id="oldImportDone" hidden></div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ═══ SECURITY ═══ -->
+      <section id="tab-security" hidden>
+        <div class="grid-2" style="gap:18px;align-items:start">
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-id-badge text-accent"></i> Change My Login ID (Email)</h3>
+            <p class="text-muted mt-1" style="font-size:.86rem">Current login ID: <b id="curLoginId" style="color:var(--text)">…</b></p>
+            <form id="emailForm" class="mt-2" novalidate>
+              <div class="form-group">
+                <label for="emNew">New Login ID (Email) <span class="required">*</span></label>
+                <input type="email" class="input" id="emNew" placeholder="new.email@example.com" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="emConfirm">Confirm New Login ID <span class="required">*</span></label>
+                <input type="email" class="input" id="emConfirm" placeholder="Repeat the new email" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-envelope-circle-check"></i> Update Login ID</button>
+              <div class="form-hint mt-2">From next sign-in, use this email with your existing password. Your password stays unchanged.</div>
+            </form>
+          </div>
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-key text-accent"></i> Change My Password</h3>
+            <form id="pwForm" class="mt-2" novalidate>
+              <div class="form-group">
+                <label for="pwNew">New Password <span class="required">*</span></label>
+                <input type="password" class="input" id="pwNew" placeholder="Min 6 characters" autocomplete="new-password">
+              </div>
+              <div class="form-group">
+                <label for="pwConfirm">Confirm Password <span class="required">*</span></label>
+                <input type="password" class="input" id="pwConfirm" placeholder="Repeat the new password" autocomplete="new-password">
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-lock"></i> Update Password</button>
+            </form>
+          </div>
+          <div class="data-card">
+            <h3 style="font-size:1.05rem"><i class="fa-solid fa-shield-halved text-accent"></i> Security Rules &amp; Roles</h3>
+            <ul style="margin:12px 0 0;padding-left:20px;color:var(--text-muted);font-size:.86rem;line-height:1.9">
+              <li><b style="color:var(--text)">Admin</b> — full read/write access to every section.</li>
+              <li><b style="color:var(--text)">Student</b> — reads only their own record (refId match), fees, results and notices.</li>
+              <li><b style="color:var(--text)">Parent</b> — reads only linked children's data.</li>
+              <li><b style="color:var(--text)">Public</b> — read-only access to <code>courses</code>, <code>notices</code>, <code>faculty</code>, <code>publicResults</code>, <code>gallery</code> and <code>settings</code>.</li>
+              <li>All writes by students/parents are blocked by <code>database.rules.json</code> — deploy it from the Firebase console.</li>
+              <li>Never commit real API keys to public repositories.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var BACKUP_NODES = ['settings', 'courses', 'batches', 'subjects', 'students', 'parents', 'faculty',
+    'notices', 'attendance', 'fees', 'feePayments', 'admissions', 'exams', 'examSubjects', 'marks',
+    'results', 'publicResults', 'marksheets', 'certificates', 'studyMaterials', 'mcqQuestions',
+    'onlineExams', 'onlineAttempts', 'contactMessages', 'gallery', 'testimonials', 'counters', 'users'];
+
+  /* ================= tabs ================= */
+  document.getElementById('setTabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    this.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('active'); });
+    t.classList.add('active');
+    var id = t.getAttribute('data-tab');
+    ['info', 'photos', 'users', 'backup', 'security'].forEach(function (k) {
+      document.getElementById('tab-' + k).hidden = (k !== id);
+    });
+  });
+
+  /* ================= institute info ================= */
+  var instForm = document.getElementById('instForm');
+  var DEFAULTS = {
+    name: 'S.S. Institute of Computer Education',
+    shortName: 'SSICE',
+    tagline: 'Grow Your Career With Technology.',
+    address: 'Near Vivan International School, Mandawali Chauraha, District Kasganj, Uttar Pradesh – 207403',
+    phone: '+91 7983376963',
+    email: 'office.ssice@gmail.com',
+    website: 'ssice.in',
+    mapQuery: 'Mandawali Chauraha Kasganj Uttar Pradesh 207403',
+    about: '',
+    admissionOpen: true,
+    sessionYear: '2025-26',
+    passingPercent: 33
+  };
+
+  async function loadSettings() {
+    try {
+      var s = (await SSDB.get('settings')) || {};
+      var merged = {};
+      Object.keys(DEFAULTS).forEach(function (k) { merged[k] = s[k] !== undefined && s[k] !== null && s[k] !== '' ? s[k] : DEFAULTS[k]; });
+      SS.fillForm(instForm, merged);
+    } catch (e) { /* keep defaults */ }
+  }
+
+  instForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = SS.serializeForm(instForm);
+    if (!v.name) { SS.toast('Institute name is required', 'error'); return; }
+    var rec = {
+      name: v.name,
+      shortName: v.shortName || 'SSICE',
+      tagline: v.tagline || '',
+      address: v.address || '',
+      phone: v.phone || '',
+      email: v.email || '',
+      website: v.website || '',
+      mapQuery: v.mapQuery || '',
+      about: v.about || '',
+      sessionYear: v.sessionYear || '2025-26',
+      passingPercent: SS.num(v.passingPercent) || 33,
+      admissionOpen: instForm.querySelector('[name="admissionOpen"]').checked
+    };
+    var btn = document.getElementById('instSave');
+    btn.disabled = true;
+    SSDB.update('settings', rec).then(function () {
+      SS.toast('Settings saved', 'success');
+      SS.audit(user, 'update settings', 'institute info');
+    }).catch(function (e2) {
+      SS.toast(e2.message || 'Could not save settings', 'error');
+    }).finally(function () { btn.disabled = false; });
+  });
+
+  /* ================= user management ================= */
+  var usersCache = [];
+  var ROLE_BADGE = { admin: 'badge-primary', student: 'badge-info', parent: 'badge-warn' };
+
+  async function loadUsers() {
+    var body = document.getElementById('usersBody');
+    body.innerHTML = '<tr><td colspan="6">' + SS.skeletonRows(5, 6) + '</td></tr>';
+    try {
+      usersCache = await SSDB.list('users');
+      if (!usersCache.length) {
+        body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-users-gear', 'No account records found') + '</td></tr>';
+        return;
+      }
+      body.innerHTML = usersCache.map(function (u) {
+        return '<tr>' +
+          '<td><div class="flex gap-2" style="align-items:center">' + SS.avatar(u.name) + '<b>' + SS.esc(u.name || '—') + '</b></div></td>' +
+          '<td>' + SS.esc(u.email || '—') + '</td>' +
+          '<td><span class="badge ' + (ROLE_BADGE[u.role] || 'badge-muted') + '">' + SS.esc(String(u.role || '—').toUpperCase()) + '</span></td>' +
+          '<td class="text-muted">' + SS.dateFmt(u.createdAt) + '</td>' +
+          '<td><code style="font-size:.72rem">' + SS.esc(u.refId || '—') + '</code></td>' +
+          '<td><button class="btn btn-danger btn-sm" data-del="' + SS.esc(u.id) + '" aria-label="Delete account record"><i class="fa-solid fa-trash"></i> Delete</button></td>' +
+        '</tr>';
+      }).join('');
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="6">' + SS.empty('fa-triangle-exclamation', e.message) + '</td></tr>';
+    }
+  }
+
+  document.getElementById('usersBody').addEventListener('click', async function (e) {
+    var btn = e.target.closest('[data-del]');
+    if (!btn) return;
+    var u = usersCache.find(function (x) { return x.id === btn.getAttribute('data-del'); });
+    if (!u) return;
+    var ok = await SS.confirm('Delete the account record of "' + (u.name || u.email) + '"? ' +
+      'The Firebase Auth entry will remain — only this database record is removed and portal access is lost.', 'Delete Account Record');
+    if (!ok) return;
+    try {
+      await SSDB.remove('users/' + u.id);
+      SS.toast('Account record deleted', 'success');
+      SS.audit(user, 'delete user record', u.email || u.id);
+      loadUsers();
+    } catch (e2) { SS.toast(e2.message || 'Delete failed', 'error'); }
+  });
+  document.getElementById('usersRefresh').addEventListener('click', loadUsers);
+
+  /* ================= website photos: main images ================= */
+  var SITE_IMG_DEFAULTS = {
+    logo: '../assets/img/logo.svg',
+    hero: '../assets/img/hero.jpg',
+    about: '../assets/img/about.jpg'
+  };
+  var siteImgState = { logo: '', hero: '', about: '' };   // '' = use default file
+
+  function siteImgCurrent(key) { return siteImgState[key] || SITE_IMG_DEFAULTS[key]; }
+
+  function renderSiteImgSlots() {
+    document.querySelectorAll('.site-img-slot').forEach(function (slot) {
+      var key = slot.getAttribute('data-key');
+      var preview = slot.querySelector('.si-preview');
+      var urlInput = slot.querySelector('.si-url');
+      if (preview) {
+        preview.style.display = '';
+        preview.src = siteImgCurrent(key);
+        preview.onerror = function () { preview.style.display = 'none'; };
+      }
+      if (urlInput && document.activeElement !== urlInput) urlInput.value = siteImgState[key] || '';
+    });
+  }
+
+  function loadSiteImages() {
+    return SSDB.get('settings/siteImages').then(function (imgs) {
+      siteImgState = { logo: '', hero: '', about: '' };
+      if (imgs && typeof imgs === 'object') {
+        Object.keys(siteImgState).forEach(function (k) {
+          if (typeof imgs[k] === 'string') siteImgState[k] = imgs[k];
+        });
+      }
+      renderSiteImgSlots();
+    }).catch(function () { renderSiteImgSlots(); });
+  }
+
+  var siteImgProg = document.getElementById('siteImgProg');
+  document.getElementById('siteImgSave').addEventListener('click', function () {
+    var btn = this;
+    var rec = { logo: siteImgState.logo || '', hero: siteImgState.hero || '', about: siteImgState.about || '' };
+    var total = (rec.logo.length + rec.hero.length + rec.about.length);
+    if (total > 3.5 * 1024 * 1024) {
+      SS.toast('Images are too large for the database — please use smaller photos or paste hosted image URLs', 'error');
+      return;
+    }
+    btn.disabled = true;
+    siteImgProg.textContent = 'Saving…';
+    SSDB.set('settings/siteImages', rec).then(function () {
+      siteImgProg.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> Saved — open the website to see the new photos.';
+      SS.toast('Website photos saved successfully', 'success');
+      SS.audit(user, 'update site photos', 'logo/hero/about');
+    }).catch(function (e2) {
+      siteImgProg.textContent = 'Save failed: ' + (e2.message || 'unknown error');
+      SS.toast(e2.message || 'Could not save photos', 'error');
+    }).finally(function () { btn.disabled = false; });
+  });
+
+  document.querySelectorAll('.site-img-slot').forEach(function (slot) {
+    var key = slot.getAttribute('data-key');
+    var urlInput = slot.querySelector('.si-url');
+    var fileInput = slot.querySelector('.si-file');
+
+    urlInput.addEventListener('input', function () {
+      siteImgState[key] = urlInput.value.trim();
+      renderSiteImgSlots();
+      // keep caret/focus in the typed input
+      if (document.activeElement !== urlInput) urlInput.focus();
+    });
+
+    slot.querySelector('.si-upload').addEventListener('click', function () { fileInput.click(); });
+
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!f) return;
+      var maxSide = key === 'logo' ? 400 : 1280;
+      SS.compressImage(f, maxSide, key === 'logo' ? 0.9 : 0.82).then(function (dataUrl) {
+        siteImgState[key] = dataUrl;
+        renderSiteImgSlots();
+        SS.toast(f.name + ' ready — press "Save Images" to apply', 'info');
+      }).catch(function (err) {
+        SS.toast(err.message || 'Could not process image', 'error');
+      });
+    });
+
+    slot.querySelector('.si-reset').addEventListener('click', function () {
+      siteImgState[key] = '';
+      renderSiteImgSlots();
+    });
+  });
+
+  /* ================= website photos: gallery manager ================= */
+  var galCache = [];
+
+  function loadGallery() {
+    var body = document.getElementById('galBody');
+    body.innerHTML = '<tr><td colspan="4">' + SS.skeletonRows(4, 4) + '</td></tr>';
+    return SSDB.list('gallery').then(function (rows) {
+      galCache = rows.filter(function (g) { return g && typeof g === 'object'; });
+      document.getElementById('galCount').textContent = String(galCache.length);
+      if (!galCache.length) {
+        body.innerHTML = '<tr><td colspan="4">' + SS.empty('fa-images', 'No gallery photos yet — add the first one.') + '</td></tr>';
+        return;
+      }
+      body.innerHTML = galCache.map(function (g) {
+        var thumb = g.imagePath
+          ? '<img src="' + SS.esc(g.imagePath) + '" alt="' + SS.esc(g.title || 'Gallery photo') + '" style="width:64px;height:44px;object-fit:cover;border-radius:8px;background:var(--surface-2)" onerror="this.outerHTML=\'<span class=&quot;badge badge-muted&quot;>No img</span>\'">'
+          : '<span class="badge badge-muted">No img</span>';
+        return '<tr>' +
+          '<td>' + thumb + '</td>' +
+          '<td><b>' + SS.esc(g.title || 'Untitled') + '</b></td>' +
+          '<td><span class="badge badge-info">' + SS.esc(g.category || 'General') + '</span></td>' +
+          '<td><div class="flex gap-1">' +
+          '<button class="btn btn-ghost btn-sm" data-gal-edit="' + SS.esc(g.id) + '"><i class="fa-solid fa-pen"></i> Edit</button>' +
+          '<button class="btn btn-danger btn-sm" data-gal-del="' + SS.esc(g.id) + '"><i class="fa-solid fa-trash"></i></button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('');
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="4">' + SS.empty('fa-triangle-exclamation', e.message || 'Could not load gallery') + '</td></tr>';
+    });
+  }
+
+  function galleryModal(existing) {
+    var g = existing || {};
+    SS.modal({
+      title: existing ? 'Edit Gallery Photo' : 'Add Gallery Photo',
+      size: 'sm',
+      body:
+        '<div class="form-group">' +
+        '<label>Title <span class="required">*</span></label>' +
+        '<input class="input" id="gTitle" placeholder="e.g. Computer Lab" value="' + SS.esc(g.title || '') + '">' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label>Category</label>' +
+        '<input class="input" id="gCat" placeholder="e.g. Campus, Lab, Classroom, Events" value="' + SS.esc(g.category || '') + '">' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label>Photo</label>' +
+        '<input class="input" id="gUrl" placeholder="Paste image URL…" value="' + (existing && g.imagePath && g.imagePath.indexOf('data:') === 0 ? '' : SS.esc(g.imagePath || '')) + '">' +
+        '<div class="flex gap-2 mt-2" style="align-items:center">' +
+        '<button type="button" class="btn btn-ghost btn-sm" id="gUpload"><i class="fa-solid fa-upload"></i> Upload from computer</button>' +
+        '<img id="gPrev" alt="Preview" style="height:52px;max-width:150px;object-fit:cover;border-radius:8px;background:var(--surface-2)' + ((existing && g.imagePath) ? '' : ';display:none') + '" src="' + SS.esc((existing && g.imagePath) || '') + '">' +
+        '</div>' +
+        '<input type="file" id="gFile" accept="image/*" hidden>' +
+        '</div>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); } },
+        {
+          label: existing ? 'Save Changes' : 'Add Photo', cls: 'btn-primary', icon: 'fa-check',
+          onClick: function (close, modal) {
+            var title = modal.querySelector('#gTitle').value.trim();
+            var cat = modal.querySelector('#gCat').value.trim();
+            var url = modal.querySelector('#gUrl').value.trim();
+            var prev = modal.querySelector('#gPrev');
+            var pending = prev && prev._pendingDataUrl ? prev._pendingDataUrl : '';
+            var imagePath = pending || url;
+            if (!title) { SS.toast('Title is required', 'error'); return; }
+            if (!imagePath) { SS.toast('Please provide a photo — upload or paste a URL', 'error'); return; }
+            var rec = { title: title, category: cat || 'General', imagePath: imagePath, updatedAt: new Date().toISOString() };
+            var p = existing
+              ? SSDB.set('gallery/' + existing.id, Object.assign({}, existing, rec))
+              : SSDB.push('gallery', rec);
+            p.then(function () {
+              SS.toast(existing ? 'Photo updated' : 'Photo added to gallery', 'success');
+              SS.audit(user, existing ? 'edit gallery photo' : 'add gallery photo', title);
+              close();
+              loadGallery();
+            }).catch(function (e2) {
+              SS.toast(e2.message || 'Could not save photo', 'error');
+            });
+          }
+        }
+      ]
+    });
+    var modalEl = document.querySelector('.modal-overlay .modal');
+    if (!modalEl) return;
+    var urlIn = modalEl.querySelector('#gUrl');
+    var prev = modalEl.querySelector('#gPrev');
+    var fileIn = modalEl.querySelector('#gFile');
+
+    function syncPrev() {
+      var v = (prev._pendingDataUrl || urlIn.value.trim());
+      if (v) { prev.style.display = ''; prev.src = v; }
+      else { prev.style.display = 'none'; prev.src = ''; }
+    }
+    urlIn.addEventListener('input', function () { prev._pendingDataUrl = ''; syncPrev(); });
+    modalEl.querySelector('#gUpload').addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files && fileIn.files[0];
+      fileIn.value = '';
+      if (!f) return;
+      SS.compressImage(f, 1280, 0.82).then(function (dataUrl) {
+        prev._pendingDataUrl = dataUrl;
+        syncPrev();
+      }).catch(function (err) { SS.toast(err.message || 'Could not process image', 'error'); });
+    });
+  }
+
+  document.getElementById('galAdd').addEventListener('click', function () { galleryModal(null); });
+
+  document.getElementById('galBody').addEventListener('click', async function (e) {
+    var ed = e.target.closest('[data-gal-edit]');
+    if (ed) {
+      var g = galCache.find(function (x) { return x.id === ed.getAttribute('data-gal-edit'); });
+      if (g) galleryModal(g);
+      return;
+    }
+    var del = e.target.closest('[data-gal-del]');
+    if (del) {
+      var gx = galCache.find(function (x) { return x.id === del.getAttribute('data-gal-del'); });
+      if (!gx) return;
+      var ok = await SS.confirm('Delete the photo "' + (gx.title || 'Untitled') + '" from the website gallery?', 'Delete Photo');
+      if (!ok) return;
+      try {
+        await SSDB.remove('gallery/' + gx.id);
+        SS.toast('Photo deleted', 'success');
+        SS.audit(user, 'delete gallery photo', gx.title || gx.id);
+        loadGallery();
+      } catch (e2) { SS.toast(e2.message || 'Delete failed', 'error'); }
+    }
+  });
+
+  /* ================= backup & restore ================= */
+  function isEmptyVal(v) {
+    if (v === null || v === undefined) return true;
+    if (typeof v === 'object') return Object.keys(v).length === 0;
+    return false;
+  }
+
+  document.getElementById('backupBtn').addEventListener('click', async function () {
+    var btn = this, prog = document.getElementById('backupProg');
+    btn.disabled = true;
+    prog.textContent = 'Collecting data…';
+    try {
+      var data = {};
+      for (var i = 0; i < BACKUP_NODES.length; i++) {
+        var node = BACKUP_NODES[i];
+        prog.textContent = 'Collecting ' + node + '… (' + (i + 1) + '/' + BACKUP_NODES.length + ')';
+        var v = await SSDB.get(node);
+        if (!isEmptyVal(v)) data[node] = v;
+      }
+      var json = JSON.stringify({ exportedAt: new Date().toISOString(), data: data }, null, 2);
+      SS.download('ssice-backup-' + SS.today() + '.json', json, 'application/json');
+      prog.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> Backup downloaded — ' + Object.keys(data).length + ' section(s).';
+      SS.toast('Backup downloaded successfully', 'success');
+      SS.audit(user, 'download backup', Object.keys(data).length + ' sections');
+    } catch (e) {
+      prog.textContent = 'Backup failed: ' + e.message;
+      SS.toast('Backup failed: ' + e.message, 'error');
+    }
+    btn.disabled = false;
+  });
+
+  var restoreData = null;
+  document.getElementById('restoreFile').addEventListener('change', function () {
+    var prog = document.getElementById('restoreProg');
+    var btn = document.getElementById('restoreBtn');
+    restoreData = null;
+    btn.disabled = true;
+    var f = this.files && this.files[0];
+    if (!f) { prog.textContent = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var parsed = JSON.parse(e.target.result);
+        var data = parsed && parsed.data ? parsed.data : null;
+        if (!data || typeof data !== 'object') throw new Error('Not a valid SSICE backup file');
+        restoreData = data;
+        var n = Object.keys(data).length;
+        prog.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> Valid backup found — <b>' + n + '</b> section(s)' +
+          (parsed.exportedAt ? ' (exported ' + SS.dateTimeFmt(parsed.exportedAt) + ')' : '') + '.';
+        btn.disabled = false;
+      } catch (err) {
+        prog.textContent = 'Invalid file: ' + err.message;
+        SS.toast('Invalid backup file', 'error');
+      }
+    };
+    reader.readAsText(f);
+  });
+
+  document.getElementById('restoreBtn').addEventListener('click', async function () {
+    if (!restoreData) return;
+    var nodes = Object.keys(restoreData);
+    var ok = await SS.confirm('Restore will OVERWRITE current data in ' + nodes.length + ' section(s): ' +
+      nodes.slice(0, 6).join(', ') + (nodes.length > 6 ? '…' : '') + '. Continue?', 'Restore Backup');
+    if (!ok) return;
+    var btn = this, prog = document.getElementById('restoreProg');
+    btn.disabled = true;
+    try {
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var v = restoreData[node];
+        if (isEmptyVal(v)) continue;
+        prog.textContent = 'Restoring ' + node + '… (' + (i + 1) + '/' + nodes.length + ')';
+        await SSDB.set(node, v);
+      }
+      prog.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> Restore complete — ' + nodes.length + ' section(s).';
+      SS.toast('Restore complete', 'success');
+      SS.audit(user, 'restore backup', nodes.length + ' sections');
+      loadSettings();
+      loadUsers();
+    } catch (e) {
+      prog.textContent = 'Restore failed: ' + e.message;
+      SS.toast('Restore failed: ' + e.message, 'error');
+    }
+    btn.disabled = false;
+  });
+
+  /* ================= seed sample data ================= */
+  (function initSeed() {
+    var seed = (typeof window.SSDEMO_SEED !== 'undefined') ? window.SSDEMO_SEED : null;
+    var btn = document.getElementById('seedBtn');
+    var log = document.getElementById('seedLog');
+    var prog = document.getElementById('seedProg');
+    if (!seed) {
+      btn.disabled = true;
+      document.getElementById('seedUnavailable').hidden = false;
+      return;
+    }
+    btn.addEventListener('click', async function () {
+      var nodes = Object.keys(seed).filter(function (k) { return ['demoAccounts','users','students','parents'].indexOf(k) === -1; });
+      var ok = await SS.confirm('This will write the institute info + basic settings (' + nodes.length + ' sections) into the database. Existing values in these sections will be replaced. Continue?', 'Seed Institute Info');
+      if (!ok) return;
+      btn.disabled = true;
+      log.hidden = false;
+      log.textContent = '';
+      try {
+        for (var i = 0; i < nodes.length; i++) {
+          var node = nodes[i];
+          var v = seed[node];
+          prog.textContent = 'Seeding ' + node + '… (' + (i + 1) + '/' + nodes.length + ')';
+          await SSDB.set(node, v);
+          var count = (v && typeof v === 'object') ? Object.keys(v).length + ' record(s)' : '1 value';
+          log.textContent += '✓ ' + node + ' — ' + count + '\n';
+          log.scrollTop = log.scrollHeight;
+        }
+        prog.innerHTML = '<i class="fa-solid fa-circle-check text-success"></i> Sample data seeded — ' + nodes.length + ' section(s).';
+        SS.toast('Sample data seeded successfully', 'success');
+        SS.audit(user, 'seed demo data', nodes.length + ' sections');
+      } catch (e) {
+        prog.textContent = 'Seeding failed: ' + e.message;
+        SS.toast('Seeding failed: ' + e.message, 'error');
+      }
+      btn.disabled = false;
+    });
+  })();
+
+  /* ================= import old website data (S.S. Quiz Orbit) ================= */
+  (function initOldImport() {
+    var btn = document.getElementById('oldImportBtn');
+    var prog = document.getElementById('oldImportProg');
+    var log = document.getElementById('oldImportLog');
+    var doneBox = document.getElementById('oldImportDone');
+    if (!btn) return;
+
+    var NORM = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+
+    function listSnap(snap) {
+      var out = [];
+      snap.forEach(function (c) { var v = c.val(); if (v && typeof v === 'object') out.push(Object.assign({ id: c.key }, v)); });
+      return out;
+    }
+
+    function isOldStudent(u) {
+      return u && (u.role === 'exam_taker' || u.role === 'student') &&
+        String(u.username || '').trim() && String(u.name || '').trim();
+    }
+
+    function validQ(x) {
+      if (!x || typeof x !== 'object') return false;
+      var t = String(x.text || '').trim();
+      var opts = Array.isArray(x.opts) ? x.opts : [];
+      if (!t || opts.length < 2) return false;
+      if (typeof x.ans !== 'number' || x.ans < 0 || x.ans >= opts.length) return false;
+      var co = String(opts[x.ans] || '').trim();
+      if (!co || co === '-') return false;   /* answer points to a padded placeholder */
+      return true;
+    }
+
+    function hasDigitalQs(q) {
+      var qs = q && Array.isArray(q.questions) ? q.questions : [];
+      return qs.some(validQ);
+    }
+
+    function logLine(s) { log.hidden = false; log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; }
+
+    function setProg(s) { prog.textContent = s || ''; }
+
+    btn.addEventListener('click', async function () {
+      if (SSDB.mode !== 'firebase') { SS.toast('Old data import needs the live Firebase connection', 'error'); return; }
+      btn.disabled = true;
+      setProg('Reading old website data (users, exams, results)…');
+      log.hidden = true; log.textContent = '';
+      try {
+        var rtdb = firebase.database();
+        var res = await Promise.all([rtdb.ref('users').get(), rtdb.ref('quizzes').get(), rtdb.ref('results').get()]);
+        var oldUsers = listSnap(res[0]);
+        var oldQuizzes = listSnap(res[1]);
+        var oldResults = listSnap(res[2]);
+        var nStu = oldUsers.filter(isOldStudent).length;
+        var nExam = oldQuizzes.filter(hasDigitalQs).length;
+        var omrCount = oldQuizzes.length - nExam;
+        var nRes = oldResults.length;
+        if (!nStu && !nExam && !nRes) {
+          setProg('No importable data found in the old website database.');
+          SS.toast('Nothing to import', 'warn');
+          btn.disabled = false;
+          return;
+        }
+        setProg('');
+        SS.modal({
+          title: 'Import Old Website Data', size: 'lg',
+          body:
+            '<p style="font-size:.9rem;margin:0 0 12px">Old website database me ye data mila — import karne par ye SSICE ke apne data me copy ho jayega:</p>' +
+            '<ul style="font-size:.9rem;line-height:2;margin:0 0 12px;padding-left:22px">' +
+            '<li><b>' + nStu + '</b> students + unke login accounts (RollNo@ssice.in + same password)</li>' +
+            '<li><b>' + nExam + '</b> online exams + unke MCQ questions (question bank me)</li>' +
+            '<li><b>' + nRes + '</b> old exam results (attempts history)</li>' +
+            (omrCount ? '<li><b>' + omrCount + '</b> OMR paper exams — skip (SSICE digital MCQ exams chalata hae)</li>' : '') +
+            '</ul>' +
+            '<div class="form-hint">Ye ek <b>copy</b> hae — old website ka data waise hi untouched rahega. Duplicate students/exams/results auto-skip honge. Student login: <b>RollNo@ssice.in</b> ya sirf <b>Roll No</b>, password same; 6 se chhote password me \u201cssice\u201d jud jata hae (e.g. 123 → 123ssice).</div>',
+          actions: [
+            { label: 'Cancel', cls: 'btn-ghost', onClick: function (close) { close(); btn.disabled = false; } },
+            { label: 'Start Import', cls: 'btn-primary', icon: 'fa-download', onClick: function (close) { close(); runImport(); } }
+          ]
+        });
+      } catch (e) {
+        setProg('Read failed: ' + (e.message || e));
+        SS.toast('Could not read old data: ' + (e.message || e), 'error');
+        btn.disabled = false;
+      }
+    });
+
+    async function runImport() {
+      var stats = { students: 0, accounts: 0, exams: 0, questions: 0, results: 0, dupStudents: 0, dupExams: 0, dupResults: 0, failAuth: 0 };
+      var fails = [];
+      btn.disabled = true;
+      try {
+        setProg('Loading existing SSICE data…');
+        var arr = await Promise.all([
+          SSDB.list('students'), SSDB.list('courses'), SSDB.list('onlineExams'),
+          SSDB.list('mcqQuestions'), SSDB.list('onlineAttempts')
+        ]);
+        var students = arr[0], courses = arr[1], exams = arr[2], attempts = arr[4];
+
+        /* course code → id map (+ auto-create missing courses) */
+        var courseMap = {};
+        courses.forEach(function (c) { if (c.code) courseMap[NORM(c.code)] = c.id; });
+        async function courseIdFor(code) {
+          var n = NORM(code);
+          if (!n) return '';
+          if (courseMap[n]) return courseMap[n];
+          var id = await SSDB.push('courses', {
+            code: String(code).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'OLD',
+            name: String(code).toUpperCase() + ' (Old Website Course)',
+            durationMonths: 6, fees: 0, category: 'Course', popular: false, active: true,
+            description: 'Imported from the old Practice Zone website.',
+            syllabus: '', subjects: '', createdAt: new Date().toISOString(), migrated: true
+          });
+          courseMap[n] = id;
+          logLine('+ new course: ' + String(code).toUpperCase());
+          return id;
+        }
+
+        /* result matching maps (rollNo / name → student id) */
+        var byRoll = {}, byName = {};
+        students.forEach(function (s) {
+          var r = NORM(s.rollNo); if (r && !byRoll[r]) byRoll[r] = s.id;
+          var nm = NORM((s.firstName || '') + (s.lastName ? ' ' + s.lastName : '')); if (nm && !byName[nm]) byName[nm] = s.id;
+        });
+
+        var rtdb = firebase.database();
+        var oldUsers = listSnap(await rtdb.ref('users').get());
+        var oldQuizzes = listSnap(await rtdb.ref('quizzes').get());
+        var oldResults = listSnap(await rtdb.ref('results').get());
+        var stuList = oldUsers.filter(isOldStudent);
+
+        /* ---------- 1. students + login accounts ---------- */
+        var seenUser = {}, seenUserPw = {}, usedEmails = {};
+        var i = 0;
+        for (var uu of stuList) {
+          i++;
+          var username = String(uu.username || '').trim();
+          var password = String(uu.password || '');
+          var ukey = NORM(username);
+          if (seenUserPw[ukey + '|' + password]) { stats.dupStudents++; continue; }  /* same person re-registered */
+          seenUserPw[ukey + '|' + password] = true;
+          seenUser[ukey] = (seenUser[ukey] || 0) + 1;
+          var suf = seenUser[ukey] > 1 ? seenUser[ukey] : 0;
+
+          var emailLocal = (username.replace(/\s+/g, '') + (suf ? suf : '')).replace(/[^a-zA-Z0-9._-]/g, '') || ('old' + String(uu.id).slice(-6));
+          if (usedEmails[emailLocal.toLowerCase()]) emailLocal += '_' + seenUser[ukey];
+          usedEmails[emailLocal.toLowerCase()] = true;
+          var accEmail = emailLocal + '@ssice.in';
+          var accPw = password.length >= 6 ? password : password + 'ssice';
+
+          var name = String(uu.name || '').trim();
+          var nParts = name.split(/\s+/);
+          var existingId = byRoll[ukey];
+          var sid = existingId;
+          if (!sid) {
+            var courseId = await courseIdFor(uu.course);
+            var rec = {
+              admissionNo: 'OLD-' + (username.replace(/\s+/g, '') || 'STU') + (suf ? '-' + suf : ''),
+              rollNo: username + (suf ? '-' + suf : ''),
+              registrationNo: '',
+              firstName: nParts[0] || name, lastName: nParts.slice(1).join(' '),
+              fatherName: '', motherName: '', dob: '', gender: '',
+              email: '', phone: String(uu.phone || ''),
+              address: '', city: '', state: '', pin: '',
+              courseId: courseId, batchId: '',
+              admissionDate: uu.joined ? String(uu.joined).slice(0, 10) : SS.today(),
+              session: '2025-26', status: 'active', photo: '', parentId: '',
+              createdAt: new Date().toISOString(), migrated: true
+            };
+            sid = SSDB.uid();
+            var supd = {}; supd[sid] = rec;
+            await SSDB.update('students', supd);
+            byRoll[NORM(rec.rollNo)] = sid;
+            var nmKey = NORM(name); if (nmKey && !byName[nmKey]) byName[nmKey] = sid;
+            stats.students++;
+          }
+          try {
+            var cred = await SSDB.auth.createUser(accEmail, accPw);
+            await SSDB.set('users/' + cred.uid, { role: 'student', name: name, email: accEmail, refId: sid, createdAt: new Date().toISOString(), migrated: true });
+            stats.accounts++;
+          } catch (e) {
+            var msg = String(e.message || '');
+            if (msg.indexOf('already has an account') !== -1) {
+              /* account exists from a previous import — fine */
+            } else {
+              stats.failAuth++;
+              fails.push(accEmail + ' — ' + msg);
+            }
+          }
+          if (i % 10 === 0) setProg('Students & login accounts… ' + i + '/' + stuList.length);
+        }
+        logLine('Students: ' + stats.students + ' new, ' + stats.dupStudents + ' duplicates skipped, ' + stats.accounts + ' login accounts ready' + (stats.failAuth ? ', ' + stats.failAuth + ' FAILED' : ''));
+
+        /* ---------- 2. exams + questions ---------- */
+        var examMap = {};                    /* old quiz key → ssice exam id */
+        var titleMap = {};
+        exams.forEach(function (x) { titleMap[NORM(x.title)] = x.id; });
+        var qi = 0;
+        for (var quiz of oldQuizzes) {
+          qi++;
+          if (!hasDigitalQs(quiz)) continue; /* OMR paper — skipped */
+          var title = String(quiz.title || '').trim() || ('Old Exam ' + String(quiz.id).slice(-5));
+          if (titleMap[NORM(title)]) { stats.dupExams++; continue; }
+          var qCourseId = await courseIdFor(quiz.course);
+          var qs = (quiz.questions || []).filter(validQ);
+          var examId = await SSDB.push('onlineExams', {
+            title: title, courseId: qCourseId, subject: title,
+            durationMin: SS.num(quiz.duration) || 30,
+            questionCount: qs.length, negativeMarking: false, active: true,
+            createdAt: new Date().toISOString(), migrated: true
+          });
+          titleMap[NORM(title)] = examId;
+          examMap[quiz.id] = examId;
+          var qupd = {};
+          qs.forEach(function (q) {
+            var opts = q.opts;
+            var clean = function (v) { var s = String(v || '').trim(); return s === '-' ? '' : s; };
+            qupd[SSDB.uid()] = {
+              courseId: qCourseId, subject: title,
+              question: String(q.text || '').trim(),
+              options: { a: clean(opts[0]), b: clean(opts[1]), c: clean(opts[2]), d: clean(opts[3]) },
+              correct: ['a', 'b', 'c', 'd'][q.ans] || 'a',
+              marks: 1, negative: 0, active: true,
+              createdAt: new Date().toISOString(), migrated: true
+            };
+          });
+          await SSDB.update('mcqQuestions', qupd);
+          stats.exams++;
+          stats.questions += qs.length;
+          logLine('✓ ' + title + ' — ' + qs.length + ' questions');
+          setProg('Exams & questions… ' + qi + '/' + oldQuizzes.length);
+        }
+
+        /* ---------- 3. results (attempts) ---------- */
+        setProg('Importing results…');
+        var attKey = {};
+        attempts.forEach(function (a) {
+          attKey[NORM(a.studentName) + '|' + NORM(a.examTitle) + '|' + String(a.submittedAt || '').slice(0, 19) + '|' + SS.num(a.score)] = true;
+        });
+        var rUpd = {};
+        oldResults.forEach(function (r) {
+          var nm = String(r.studentName || '').trim() || String(r.studentId || '').trim();
+          if (!nm) { return; }
+          var k = NORM(nm) + '|' + NORM(r.quizTitle) + '|' + String(r.date || '').slice(0, 19) + '|' + SS.num(r.score);
+          if (attKey[k]) { stats.dupResults++; return; }
+          attKey[k] = true;
+          var refId = byRoll[NORM(r.studentId)] || byName[NORM(nm)] || '';
+          rUpd[SSDB.uid()] = {
+            examId: examMap[r.quizId] || '', examTitle: String(r.quizTitle || 'Old Exam'),
+            studentId: refId, studentName: nm,
+            course: String(r.course || ''), centerName: String(r.centerName || ''),
+            score: SS.num(r.score), total: SS.num(r.total),
+            correct: SS.num(r.score), wrong: Math.max(0, SS.num(r.total) - SS.num(r.score)),
+            negativeApplied: 0, answers: {},
+            submittedAt: r.date || new Date().toISOString(), migrated: true
+          };
+          stats.results++;
+        });
+        if (Object.keys(rUpd).length) await SSDB.update('onlineAttempts', rUpd);
+        logLine('Results imported: ' + stats.results + ' (' + stats.dupResults + ' duplicates skipped)');
+
+        await SSDB.update('settings', { oldImportAt: new Date().toISOString() });
+        SS.audit(user, 'import old website data', stats.students + ' students, ' + stats.exams + ' exams, ' + stats.questions + ' questions, ' + stats.results + ' results');
+
+        var sumHtml =
+          '<div style="font-size:.92rem;line-height:1.9">' +
+          '<p style="margin:0 0 10px"><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> <b>Import complete!</b></p>' +
+          '<ul style="margin:0 0 10px;padding-left:22px">' +
+          '<li><b>' + stats.students + '</b> students added (' + stats.dupStudents + ' duplicates skipped)</li>' +
+          '<li><b>' + stats.accounts + '</b> login accounts created' + (stats.failAuth ? ' — <span style="color:var(--danger)">' + stats.failAuth + ' failed</span>' : '') + '</li>' +
+          '<li><b>' + stats.exams + '</b> exams + <b>' + stats.questions + '</b> MCQ questions</li>' +
+          '<li><b>' + stats.results + '</b> old results imported (' + stats.dupResults + ' duplicates skipped)</li>' +
+          '</ul>' +
+          '<div class="form-hint">Student login: <b>RollNo@ssice.in</b> ya sirf <b>Roll No</b> + same password. Chhota password: \u201cssice\u201d juda hua hae (123 → 123ssice). Same username wale doosre students ke email me number laga hae (e.g. satish2@ssice.in).</div>' +
+          (fails.length ? '<pre style="max-height:120px;overflow:auto;font-size:.72rem;margin-top:10px">' + SS.esc(fails.slice(0, 8).join('\n')) + '</pre>' : '') +
+          '</div>';
+        SS.modal({
+          title: 'Import Summary', size: 'lg', body: sumHtml,
+          actions: [{ label: 'Done', cls: 'btn-primary', onClick: function (close) { close(); } }]
+        });
+        SS.toast('Old website data imported successfully', 'success');
+        doneBox.hidden = false;
+        doneBox.innerHTML = '<i class="fa-solid fa-circle-check"></i> Last import: ' + new Date().toLocaleString() + ' — ' + stats.students + ' students, ' + stats.exams + ' exams, ' + stats.results + ' results.';
+      } catch (e) {
+        setProg('Import failed: ' + (e.message || e));
+        SS.toast('Import failed: ' + (e.message || e), 'error');
+        logLine('✗ FAILED: ' + (e.message || e));
+      }
+      btn.disabled = false;
+    }
+  })();
+
+  /* ================= security ================= */
+  document.getElementById('pwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var a = document.getElementById('pwNew'), b = document.getElementById('pwConfirm');
+    if (!a.value || a.value.length < 6) { SS.toast('Password must be at least 6 characters', 'error'); a.focus(); return; }
+    if (a.value !== b.value) { SS.toast('Passwords do not match', 'error'); b.focus(); return; }
+    SSDB.auth.updatePassword(a.value).then(function () {
+      SS.toast('Password updated successfully', 'success');
+      SS.audit(user, 'change password', user.email || '');
+      a.value = ''; b.value = '';
+    }).catch(function (err) {
+      SS.toast(err.message || 'Could not update password (you may need to sign in again first)', 'error');
+    });
+  });
+
+  /* ================= security: change login ID (email) ================= */
+  var EMAIL_RE = /^\S+@\S+\.\S+$/;
+  function refreshLoginId() {
+    var el = document.getElementById('curLoginId');
+    if (el) el.textContent = (user && user.email) ? user.email : '—';
+  }
+  document.getElementById('emailForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var a = document.getElementById('emNew'), b = document.getElementById('emConfirm');
+    var ne = a.value.trim().toLowerCase();
+    if (!ne || !EMAIL_RE.test(ne)) { SS.toast('Please enter a valid email address', 'error'); a.focus(); return; }
+    if (!b.value.trim() || b.value.trim().toLowerCase() !== ne) { SS.toast('The two email addresses do not match', 'error'); b.focus(); return; }
+    if (user && user.email && ne === String(user.email).toLowerCase()) { SS.toast('This is already your current login ID', 'warn'); return; }
+    var btn = e.target.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    SSDB.auth.updateEmail(ne).then(function () {
+      SS.toast('Login ID updated — use ' + ne + ' from your next sign-in', 'success');
+      SS.audit(user, 'change login id', (user.email || '') + ' → ' + ne);
+      if (user) user.email = ne;
+      refreshLoginId();
+      a.value = ''; b.value = '';
+      loadUsers();
+    }).catch(function (err) {
+      SS.toast(err.message || 'Could not update login ID', 'error');
+    }).finally(function () { if (btn) btn.disabled = false; });
+  });
+
+  loadSettings();
+  loadUsers();
+  loadSiteImages();
+  loadGallery();
+  refreshLoginId();
+});
+</script>
+</body>
+</html>

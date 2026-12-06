@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Examinations | SSICE Admin</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=205">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+</head>
+<body data-page="exams">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Examination Management</h1>
+          <p>Configure exams, subjects &amp; enter marks — publishing happens on the Results page</p>
+        </div>
+        <div class="flex gap-2 wrap">
+          <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          <button class="btn btn-primary btn-sm" id="addExamBtn" type="button"><i class="fa-solid fa-plus"></i> Add Exam</button>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="toolbar">
+          <select class="select" id="courseFilter" aria-label="Filter by course" style="min-width:200px"><option value="all">All Courses</option></select>
+          <div class="flex gap-2 wrap" id="statusChips" role="group" aria-label="Filter by exam status">
+            <button class="chip active" data-status="all" type="button">All</button>
+            <button class="chip" data-status="upcoming" type="button">Upcoming</button>
+            <button class="chip" data-status="completed" type="button">Completed</button>
+            <button class="chip" data-status="published" type="button">Published</button>
+          </div>
+          <div class="spacer"></div>
+          <span class="table-count" id="examCount"></span>
+        </div>
+        <div id="examsWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=205"></script>
+<script src="../assets/js/firebase-init.js?v=205"></script>
+<script src="../assets/js/demo-data.js?v=205"></script>
+<script src="../assets/js/ssice.js?v=205"></script>
+<script src="../assets/js/admin.js?v=205"></script>
+<script>
+SS.pageReady(async function () {
+  var user = await SS.requireRole(['admin'], 'login.html');
+  if (!user) return;
+
+  var exams = [], courses = [], batches = [], students = [];
+  var courseLabel = {}, batchLabel = {};
+  var filter = { courseId: 'all', status: 'all' };
+
+  /* ---------- helpers ---------- */
+  function cname(id) { return courseLabel[id] || '—'; }
+  function bname(id) { return batchLabel[id] || '—'; }
+  function typeBadge(t) {
+    var map = { theory: 'badge-info', practical: 'badge-primary', internal: 'badge-warn', final: 'badge-success', online: 'badge-muted' };
+    return '<span class="badge ' + (map[t] || 'badge-muted') + '">' + SS.esc(String(t || '—').toUpperCase()) + '</span>';
+  }
+  function examCourseName(e) { return e.courseName || cname(e.courseId); }
+
+  /* ---------- load ---------- */
+  async function load() {
+    var res = await Promise.all([
+      SSDB.list('exams'), SSDB.list('courses'), SSDB.list('batches'), SSDB.list('students')
+    ]);
+    exams = res[0]; courses = res[1]; batches = res[2]; students = res[3];
+    courseLabel = {}; courses.forEach(function (c) { courseLabel[c.id] = (c.code ? c.code + ' · ' : '') + c.name; });
+    batchLabel = {}; batches.forEach(function (b) { batchLabel[b.id] = (b.name || 'Batch') + (courseLabel[b.courseId] ? ' (' + courseLabel[b.courseId] + ')' : ''); });
+    render();
+  }
+
+  function render() {
+    renderCourseOptions();
+    renderExams();
+  }
+
+  function renderCourseOptions() {
+    var sel = document.getElementById('courseFilter');
+    var cur = filter.courseId;
+    sel.innerHTML = '<option value="all">All Courses</option>' + courses.map(function (c) {
+      return '<option value="' + SS.esc(c.id) + '">' + SS.esc(cname(c.id)) + '</option>';
+    }).join('');
+    sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; }) ? cur : 'all';
+    filter.courseId = sel.value;
+  }
+
+  function filteredExams() {
+    return exams.filter(function (e) {
+      if (filter.courseId !== 'all' && e.courseId !== filter.courseId) return false;
+      if (filter.status !== 'all' && (e.status || 'upcoming') !== filter.status) return false;
+      return true;
+    }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+  }
+
+  /* ---------- exams table ---------- */
+  function renderExams() {
+    var wrap = document.getElementById('examsWrap');
+    var list = filteredExams();
+    document.getElementById('examCount').textContent = list.length + ' of ' + exams.length + ' exams';
+    if (!exams.length) {
+      wrap.innerHTML = SS.empty('fa-pen-to-square', 'No exams yet — click “Add Exam” to create the first examination');
+      return;
+    }
+    if (!list.length) {
+      wrap.innerHTML = SS.empty('fa-filter', 'No exams match the current filters');
+      return;
+    }
+    wrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>Exam</th><th>Course</th><th>Batch</th><th>Type</th><th>Date</th><th>Session</th><th>Status</th><th>Actions</th>' +
+      '</tr></thead><tbody>' + list.map(function (e) {
+        var canResults = e.status === 'completed' || e.status === 'published';
+        return '<tr>' +
+          '<td><b>' + SS.esc(e.name || 'Untitled exam') + '</b></td>' +
+          '<td>' + SS.esc(examCourseName(e)) + '</td>' +
+          '<td>' + (e.batchId ? SS.esc(bname(e.batchId)) : '<span class="text-muted">Whole course</span>') + '</td>' +
+          '<td>' + typeBadge(e.type) + '</td>' +
+          '<td>' + SS.dateFmt(e.date) + '</td>' +
+          '<td>' + SS.esc(e.session || '—') + '</td>' +
+          '<td>' + SS.statusBadge(e.status || 'upcoming') + '</td>' +
+          '<td><div class="table-actions">' +
+            '<button class="btn btn-ghost btn-sm" data-subjects="' + SS.esc(e.id) + '" type="button" title="Subjects &amp; Marks" aria-label="Subjects and marks for ' + SS.esc(e.name || '') + '"><i class="fa-solid fa-list-check"></i></button>' +
+            (canResults
+              ? '<a class="btn btn-ghost btn-sm" href="results.html?exam=' + encodeURIComponent(e.id) + '" title="Go to Results" aria-label="Go to results for ' + SS.esc(e.name || '') + '"><i class="fa-solid fa-ranking-star"></i></a>'
+              : '') +
+            '<button class="btn btn-ghost btn-sm" data-edit="' + SS.esc(e.id) + '" type="button" title="Edit" aria-label="Edit ' + SS.esc(e.name || '') + '"><i class="fa-solid fa-pen"></i></button>' +
+            '<button class="btn btn-ghost btn-sm" data-del="' + SS.esc(e.id) + '" type="button" title="Delete" aria-label="Delete ' + SS.esc(e.name || '') + '"><i class="fa-solid fa-trash text-danger"></i></button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- exam add / edit modal ---------- */
+  function openExamModal(existing) {
+    var isEdit = !!existing;
+    var m = SS.modal({
+      title: isEdit ? 'Edit Exam' : 'Add Exam',
+      body:
+        '<form id="examForm" novalidate>' +
+          '<div class="form-grid">' +
+            '<div class="form-group full"><label>Exam Name <span class="required">*</span></label><input class="input" name="name" value="' + SS.esc(existing ? existing.name : '') + '" placeholder="e.g. Final Exam 2025" required></div>' +
+            '<div class="form-group"><label>Course <span class="required">*</span></label><select class="select" name="courseId" required><option value="">— Select course —</option>' +
+              courses.map(function (c) { return '<option value="' + SS.esc(c.id) + '"' + (existing && existing.courseId === c.id ? ' selected' : '') + '>' + SS.esc(cname(c.id)) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="form-group"><label>Batch (optional)</label><select class="select" name="batchId"><option value="">Whole course (no batch)</option>' +
+              batches.map(function (b) { return '<option value="' + SS.esc(b.id) + '"' + (existing && existing.batchId === b.id ? ' selected' : '') + '>' + SS.esc(batchLabel[b.id] || b.name || '') + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="form-group"><label>Type</label><select class="select" name="type">' +
+              ['theory', 'practical', 'internal', 'final', 'online'].map(function (t) {
+                return '<option value="' + t + '"' + (existing && existing.type === t ? ' selected' : '') + '>' + t.charAt(0).toUpperCase() + t.slice(1) + '</option>';
+              }).join('') +
+            '</select></div>' +
+            '<div class="form-group"><label>Date</label><input class="input" type="date" name="date" value="' + SS.esc(existing ? (existing.date || '') : '') + '"></div>' +
+            '<div class="form-group"><label>Session</label><input class="input" name="session" value="' + SS.esc(existing ? (existing.session || '') : '2025-26') + '" placeholder="2025-26"></div>' +
+            '<div class="form-group"><label>Status</label><select class="select" name="status">' +
+              ['upcoming', 'completed', 'published'].map(function (s) {
+                return '<option value="' + s + '"' + (existing && (existing.status || 'upcoming') === s ? ' selected' : (existing ? '' : s === 'upcoming' ? ' selected' : '')) + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
+              }).join('') +
+            '</select></div>' +
+          '</div>' +
+          '<p class="form-hint"><i class="fa-solid fa-circle-info"></i> Marks entry stays open until the exam is <b>Published</b>. When set to Published, results are computed &amp; published from the <a href="results.html">Results page</a>.</p>' +
+        '</form>',
+      actions: [
+        { label: 'Cancel', cls: 'btn-ghost' },
+        { label: isEdit ? 'Update Exam' : 'Create Exam', cls: 'btn-primary', icon: 'fa-floppy-disk', onClick: function (close) { saveExam(close, isEdit, existing); } }
+      ]
+    });
+    return m;
+  }
+
+  async function saveExam(close, isEdit, existing) {
+    var form = document.getElementById('examForm');
+    var v = SS.serializeForm(form);
+    if (!v.name) { SS.toast('Exam name is required', 'error'); return; }
+    if (!v.courseId) { SS.toast('Select a course', 'error'); return; }
+    var data = {
+      name: v.name, courseId: v.courseId, batchId: v.batchId || '', type: v.type || 'theory',
+      date: v.date || '', session: v.session || '2025-26', status: v.status || 'upcoming'
+    };
+    try {
+      if (isEdit) {
+        await SSDB.update('exams/' + existing.id, data);
+        SS.toast('Exam updated', 'success');
+        SS.audit(user, 'update exam', v.name);
+      } else {
+        data.createdAt = new Date().toISOString();
+        await SSDB.push('exams', data);
+        SS.toast('Exam created', 'success');
+        SS.audit(user, 'create exam', v.name);
+      }
+      close();
+      await load();
+    } catch (e) {
+      SS.toast('Could not save exam: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- delete exam ---------- */
+  async function deleteExam(exam) {
+    var marks;
+    try { marks = await SSDB.get('marks/' + exam.id); } catch (e) { marks = null; }
+    if (marks && typeof marks === 'object' && Object.keys(marks).length) {
+      SS.toast('Cannot delete — marks have been entered for this exam', 'error');
+      return;
+    }
+    var ok = await SS.confirm('Delete exam “' + (exam.name || '') + '”? Its subject configuration will also be removed. This cannot be undone.', 'Delete Exam');
+    if (!ok) return;
+    try {
+      await SSDB.remove('examSubjects/' + exam.id);
+      await SSDB.remove('exams/' + exam.id);
+      SS.toast('Exam deleted', 'success');
+      SS.audit(user, 'delete exam', exam.name || exam.id);
+      await load();
+    } catch (e) {
+      SS.toast('Could not delete exam: ' + (e.message || e), 'error');
+    }
+  }
+
+  /* ---------- subjects & marks modal ---------- */
+  async function openSubjectsModal(exam) {
+    var subs = await SSDB.list('examSubjects/' + exam.id);
+    var allMarks = {};
+    try { allMarks = (await SSDB.get('marks/' + exam.id)) || {}; } catch (e) { allMarks = {}; }
+    if (typeof allMarks !== 'object' || !allMarks) allMarks = {};
+    var locked = (exam.status || 'upcoming') === 'published';
+    var subTab = 'subs';
+
+    var m = SS.modal({
+      title: 'Subjects & Marks — ' + (exam.name || ''),
+      size: 'lg',
+      body:
+        '<div class="flex between wrap gap-2 mb-2">' +
+          '<div>' + SS.statusBadge(exam.status || 'upcoming') +
+          ' <span class="text-muted" style="font-size:.8rem">' + (locked
+            ? 'Exam is published — marks are locked. Results are managed from the <a href="results.html?exam=' + encodeURIComponent(exam.id) + '">Results page</a>.'
+            : 'Marks entry is open. Once results are published from the Results page, this exam locks automatically.') + '</span></div>' +
+        '</div>' +
+        '<div class="tabs" style="margin-bottom:16px">' +
+          '<button class="tab active" data-subtab="subs" type="button"><i class="fa-solid fa-list-check"></i> Exam Subjects (<span id="subCount">' + subs.length + '</span>)</button>' +
+          '<button class="tab" data-subtab="marks" type="button"><i class="fa-solid fa-pen-to-square"></i> Marks Entry</button>' +
+        '</div>' +
+        '<div id="pane-subs"></div>' +
+        '<div id="pane-marks" style="display:none"></div>',
+      actions: [{ label: 'Close', cls: 'btn-ghost' }]
+    });
+
+    var root = m.modal;
+
+    root.querySelectorAll('.tab[data-subtab]').forEach(function (t) {
+      t.addEventListener('click', function () {
+        subTab = t.getAttribute('data-subtab');
+        root.querySelectorAll('.tab[data-subtab]').forEach(function (x) { x.classList.toggle('active', x === t); });
+        root.querySelector('#pane-subs').style.display = subTab === 'subs' ? '' : 'none';
+        root.querySelector('#pane-marks').style.display = subTab === 'marks' ? '' : 'none';
+        if (subTab === 'marks') renderMarksPane();
+      });
+    });
+
+    function updateEnteredCount() {
+      var ec = root.querySelector('#markEntered');
+      if (!ec) return;
+      var inputs = root.querySelectorAll('#rosterWrap input[data-sid]');
+      var filled = Array.prototype.filter.call(inputs, function (i) { return i.value !== ''; }).length;
+      ec.textContent = filled + ' / ' + inputs.length + ' entered';
+    }
+
+    root.querySelector('#pane-marks').addEventListener('input', function (e) {
+      if (e.target && e.target.matches && e.target.matches('input[data-sid]')) updateEnteredCount();
+    });
+
+    function subjectUsedCount(subId) {
+      var n = 0;
+      Object.keys(allMarks).forEach(function (sid) {
+        if (allMarks[sid] && typeof allMarks[sid] === 'object' && allMarks[sid][subId] !== undefined && allMarks[sid][subId] !== null) n++;
+      });
+      return n;
+    }
+
+    function renderSubsPane() {
+      var pane = root.querySelector('#pane-subs');
+      var countEl = root.querySelector('#subCount');
+      if (countEl) countEl.textContent = subs.length;
+      var tableHtml;
+      if (subs.length) {
+        tableHtml = '<div class="table-wrap" style="max-height:300px"><table class="data-table"><thead><tr>' +
+          '<th>Subject</th><th>Max Marks</th><th>Passing Marks</th><th>Marks Entered</th><th></th>' +
+          '</tr></thead><tbody>' + subs.map(function (s) {
+            var used = subjectUsedCount(s.id);
+            return '<tr>' +
+              '<td><b>' + SS.esc(s.name || 'Subject') + '</b></td>' +
+              '<td>' + SS.num(s.maxMarks) + '</td>' +
+              '<td>' + SS.num(s.passingMarks) + '</td>' +
+              '<td>' + (used ? '<span class="badge badge-info">' + used + ' student(s)</span>' : '<span class="text-muted">None</span>') + '</td>' +
+              '<td><div class="table-actions"><button class="btn btn-ghost btn-sm" data-delsub="' + SS.esc(s.id) + '" type="button" title="Delete subject" aria-label="Delete subject ' + SS.esc(s.name || '') + '"' + (used ? ' disabled' : '') + '><i class="fa-solid fa-trash text-danger"></i></button></div></td>' +
+            '</tr>';
+          }).join('') + '</tbody></table></div>';
+      } else {
+        tableHtml = SS.empty('fa-list-check', 'No subjects configured yet — add subjects below before entering marks');
+      }
+      pane.innerHTML = tableHtml +
+        '<form id="addSubForm" class="filter-row mt-3" style="align-items:flex-end">' +
+          '<div class="form-group" style="min-width:220px;flex:1"><label>Subject Name <span class="required">*</span></label><input class="input" name="name" placeholder="e.g. Fundamentals of Computer"></div>' +
+          '<div class="form-group" style="min-width:120px"><label>Max Marks</label><input class="input" type="number" name="maxMarks" min="1" value="100"></div>' +
+          '<div class="form-group" style="min-width:120px"><label>Passing Marks</label><input class="input" type="number" name="passingMarks" min="0" value="33"></div>' +
+          '<button class="btn btn-primary" type="submit"><i class="fa-solid fa-plus"></i> Add Subject</button>' +
+        '</form>' +
+        '<p class="form-hint">Subjects with entered marks cannot be deleted.</p>';
+
+      pane.querySelector('#addSubForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = SS.serializeForm(e.target);
+        var name = (v.name || '').trim();
+        var max = SS.num(v.maxMarks), pass = SS.num(v.passingMarks);
+        if (!name) { SS.toast('Subject name is required', 'error'); return; }
+        if (!(max > 0)) { SS.toast('Max marks must be greater than 0', 'error'); return; }
+        if (pass < 0 || pass > max) { SS.toast('Passing marks must be between 0 and max marks', 'error'); return; }
+        SSDB.push('examSubjects/' + exam.id, { name: name, maxMarks: max, passingMarks: pass }).then(function () {
+          SS.toast('Subject added', 'success');
+          SS.audit(user, 'add exam subject', name + ' · ' + (exam.name || ''));
+          return SSDB.list('examSubjects/' + exam.id);
+        }).then(function (list) {
+          subs = list;
+          renderSubsPane();
+          if (root.querySelector('#pane-marks').style.display !== 'none') renderMarksPane();
+        }).catch(function (err) { SS.toast('Could not add subject: ' + (err.message || err), 'error'); });
+      });
+
+      pane.querySelectorAll('[data-delsub]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var sub = subs.find(function (x) { return x.id === btn.getAttribute('data-delsub'); });
+          if (!sub) return;
+          if (subjectUsedCount(sub.id)) { SS.toast('Cannot delete — marks have been entered for this subject', 'error'); return; }
+          var ok = await SS.confirm('Delete subject “' + (sub.name || '') + '” from this exam?', 'Delete Subject');
+          if (!ok) return;
+          try {
+            await SSDB.remove('examSubjects/' + exam.id + '/' + sub.id);
+            subs = subs.filter(function (x) { return x.id !== sub.id; });
+            SS.toast('Subject deleted', 'success');
+            SS.audit(user, 'delete exam subject', sub.name + ' · ' + (exam.name || ''));
+            renderSubsPane();
+            if (root.querySelector('#pane-marks').style.display !== 'none') renderMarksPane();
+          } catch (err) { SS.toast('Could not delete subject: ' + (err.message || err), 'error'); }
+        });
+      });
+    }
+
+    function rosterFor() {
+      var list = students.filter(function (s) {
+        if (exam.batchId) return s.batchId === exam.batchId;
+        return s.courseId === exam.courseId;
+      }).filter(function (s) { return s.status === 'active'; });
+      return list.sort(function (a, b) {
+        return (a.rollNo || a.admissionNo || '').localeCompare(b.rollNo || b.admissionNo || '');
+      });
+    }
+
+    function renderMarksPane() {
+      var pane = root.querySelector('#pane-marks');
+      if (!subs.length) {
+        pane.innerHTML = SS.empty('fa-list-check', 'Add exam subjects first to enter marks');
+        return;
+      }
+      var roster = rosterFor();
+      var selHtml =
+        '<div class="filter-row mb-2" style="align-items:flex-end">' +
+          '<div class="form-group" style="min-width:260px"><label>Subject</label><select class="select" id="markSubSel">' +
+            subs.map(function (s, i) { return '<option value="' + SS.esc(s.id) + '"' + (i === 0 ? ' selected' : '') + '>' + SS.esc(s.name) + ' (max ' + SS.num(s.maxMarks) + ')</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="spacer"></div>' +
+          '<span class="table-count" id="markEntered"></span>' +
+          '<button class="btn btn-primary" id="saveMarksBtn" type="button"' + (locked || !roster.length ? ' disabled' : '') + '><i class="fa-solid fa-floppy-disk"></i> Save Marks</button>' +
+        '</div>' +
+        (locked ? '<p class="form-hint text-warn"><i class="fa-solid fa-lock"></i> This exam is published — marks are locked. Unpublish from the Results page to edit.</p>' : '') +
+        '<div id="rosterWrap"></div>';
+
+      pane.innerHTML = selHtml;
+      var sel = pane.querySelector('#markSubSel');
+      sel.addEventListener('change', function () { renderRoster(); });
+      pane.querySelector('#saveMarksBtn').addEventListener('click', saveMarks);
+      renderRoster();
+
+      function renderRoster() {
+        var sub = subs.find(function (x) { return x.id === sel.value; }) || subs[0];
+        var rw = pane.querySelector('#rosterWrap');
+        if (!roster.length) {
+          rw.innerHTML = SS.empty('fa-user-graduate', exam.batchId ? 'No active students in this batch' : 'No active students in this course');
+          var ec = pane.querySelector('#markEntered'); if (ec) ec.textContent = '';
+          return;
+        }
+        rw.innerHTML = '<div class="table-wrap" style="max-height:340px"><table class="data-table"><thead><tr>' +
+          '<th>Student</th><th>Roll No</th><th style="width:120px">Marks (0–' + SS.num(sub.maxMarks) + ')</th>' +
+          '</tr></thead><tbody>' + roster.map(function (s) {
+            var nm = ((s.firstName || '') + ' ' + (s.lastName || '')).trim();
+            var pre = allMarks[s.id] && typeof allMarks[s.id] === 'object' ? allMarks[s.id][sub.id] : undefined;
+            return '<tr>' +
+              '<td><div class="flex gap-2" style="align-items:center">' + SS.photoAvatar(s.photo, nm) + '<div><b>' + SS.esc(nm) + '</b><div class="text-muted" style="font-size:.75rem">' + SS.esc(s.admissionNo || '') + '</div></div></div></td>' +
+              '<td>' + SS.esc(s.rollNo || '—') + '</td>' +
+              '<td><input class="input marks-input" type="number" min="0" max="' + SS.num(sub.maxMarks) + '" step="any" data-sid="' + SS.esc(s.id) + '" value="' + (pre === undefined || pre === null ? '' : SS.num(pre)) + '" aria-label="Marks for ' + SS.esc(nm) + '"' + (locked ? ' disabled' : '') + '></td>' +
+            '</tr>';
+          }).join('') + '</tbody></table></div>';
+        updateEnteredCount();
+      }
+
+      async function saveMarks() {
+        if (locked) { SS.toast('Marks are locked for a published exam', 'warn'); return; }
+        var sub = subs.find(function (x) { return x.id === sel.value; }) || subs[0];
+        var inputs = Array.prototype.slice.call(pane.querySelectorAll('#rosterWrap input[data-sid]'));
+        var writes = [];
+        for (var i = 0; i < inputs.length; i++) {
+          var inp = inputs[i];
+          if (inp.value === '') continue;
+          var val = SS.num(inp.value);
+          if (inp.value.trim() !== '' && (isNaN(Number(inp.value)) || val < 0 || val > SS.num(sub.maxMarks))) {
+            SS.toast('Marks for one of the students must be between 0 and ' + SS.num(sub.maxMarks), 'error');
+            inp.focus();
+            return;
+          }
+          var sid = inp.getAttribute('data-sid');
+          var st = students.find(function (x) { return x.id === sid; });
+          writes.push({ sid: sid, name: st ? ((st.firstName || '') + ' ' + (st.lastName || '')).trim() : sid, val: val });
+        }
+        if (!writes.length) { SS.toast('No marks entered — fill at least one student’s marks', 'warn'); return; }
+        try {
+          for (var j = 0; j < writes.length; j++) {
+            await SSDB.set('marks/' + exam.id + '/' + writes[j].sid + '/' + sub.id, writes[j].val);
+            if (!allMarks[writes[j].sid] || typeof allMarks[writes[j].sid] !== 'object') allMarks[writes[j].sid] = {};
+            allMarks[writes[j].sid][sub.id] = writes[j].val;
+          }
+          SS.toast('Marks saved for ' + writes.length + ' student' + (writes.length > 1 ? 's' : ''), 'success');
+          SS.audit(user, 'save marks', (exam.name || '') + ' · ' + sub.name + ' · ' + writes.length + ' students');
+          renderSubsPane();
+          renderRoster();
+        } catch (err) {
+          SS.toast('Could not save marks: ' + (err.message || err), 'error');
+        }
+      }
+    }
+
+    renderSubsPane();
+  }
+
+  /* ---------- events ---------- */
+  document.getElementById('courseFilter').addEventListener('change', function (e) {
+    filter.courseId = e.target.value; renderExams();
+  });
+
+  document.getElementById('statusChips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    filter.status = b.getAttribute('data-status');
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('active', c === b); });
+    renderExams();
+  });
+
+  document.getElementById('addExamBtn').addEventListener('click', function () { openExamModal(null); });
+
+  document.getElementById('examsWrap').addEventListener('click', function (e) {
+    var sub = e.target.closest('[data-subjects]');
+    var ed = e.target.closest('[data-edit]');
+    var del = e.target.closest('[data-del]');
+    if (sub) {
+      var ex = exams.find(function (x) { return x.id === sub.getAttribute('data-subjects'); });
+      if (ex) openSubjectsModal(ex);
+    } else if (ed) {
+      var ex2 = exams.find(function (x) { return x.id === ed.getAttribute('data-edit'); });
+      if (ex2) openExamModal(ex2);
+    } else if (del) {
+      var ex3 = exams.find(function (x) { return x.id === del.getAttribute('data-del'); });
+      if (ex3) deleteExam(ex3);
+    }
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    load().then(function () { SS.toast('Data refreshed', 'info'); });
+  });
+
+  document.getElementById('examsWrap').innerHTML = SS.skeletonRows(6, 8);
+  load().catch(function (e) { SS.toast('Failed to load exams: ' + (e.message || e), 'error'); });
+});
+</script>
+</body>
+</html>

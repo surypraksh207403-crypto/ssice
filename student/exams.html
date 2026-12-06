@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online Exams | SSICE Student</title>
+<link rel="icon" type="image/svg+xml" href="../assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css?v=206">
+<link rel="stylesheet" href="../assets/css/admin.css?v=206">
+<style>
+.exam-offer{border:1.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:12px;background:var(--surface-2);transition:border-color .15s}
+.exam-offer:hover{border-color:var(--primary)}
+.exam-offer:last-child{margin-bottom:0}
+.opt{min-height:48px}
+.opt.right{border-color:var(--success)!important;background:rgba(22,163,74,.12)!important}
+.opt.wrong{border-color:var(--danger)!important;background:rgba(220,38,38,.1)!important}
+.review-row{border:1.5px solid var(--border);border-left-width:4px;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:.86rem}
+.review-row.ok{border-left-color:var(--success)}
+.review-row.no{border-left-color:var(--danger)}
+#prevBtn:disabled,#nextBtn:disabled{opacity:.45;cursor:not-allowed}
+/* compact 2-line scroll boxes — do line tak, baaki custom scrollbar se drag karke dekho */
+.sec-scroll{overflow-y:scroll;padding-right:22px;scrollbar-width:none;-ms-overflow-style:none}
+.sec-scroll::-webkit-scrollbar{display:none;width:0;height:0}
+.sec-wrap{position:relative}
+/* custom draggable scrollbar — bada purple thumb, pakdo aur kheencho */
+.ss-sb{position:absolute;top:3px;bottom:3px;right:2px;width:16px;border-radius:99px;background:rgba(108,59,255,.12);cursor:pointer;z-index:3}
+.ss-sb-thumb{position:absolute;left:3px;right:3px;top:0;height:40px;border-radius:99px;background:var(--primary);cursor:grab;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 1px 4px rgba(76,29,214,.25);touch-action:none;user-select:none;-webkit-user-select:none;transition:background .12s}
+.ss-sb-thumb:hover{background:#5927E6}
+.ss-sb-thumb.ss-sb-active{cursor:grabbing;background:#4A1BD6}
+.sec-created{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--text-muted);margin-top:5px;font-weight:500}
+.sec-created i{font-size:.68rem}
+.sec-more{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.74rem;font-weight:600;color:var(--text-muted);padding:9px 0 2px;letter-spacing:.02em}
+.sec-more i{color:var(--primary);animation:bobY 1.2s ease-in-out infinite}
+@keyframes bobY{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+/* ===== purani website (Quiz Orbit) jaisa full-screen exam/practice runner ===== */
+.qr-overlay{position:fixed;inset:0;z-index:700;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.qr-overlay.qr-top{align-items:flex-start;padding-top:34px}
+.qr-card{width:100%;max-width:680px}
+.qr-chip{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:12px;font-family:var(--font-head);font-weight:800;font-size:1.02rem;border:1.5px solid var(--border);background:var(--surface-2);color:var(--primary)}
+.qr-chip.warning{background:rgba(220,38,38,.12);border-color:var(--danger);color:var(--danger);animation:pulse 1s infinite}
+.qr-badge-row{display:flex;justify-content:center;margin-bottom:10px}
+.qr-panel{border:1.5px solid var(--border);border-radius:18px;background:var(--surface);padding:22px 18px;box-shadow:0 12px 32px rgba(76,29,214,.10)}
+.qr-qnum{text-align:center;font-size:.76rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--primary);margin:12px 0 8px}
+.qr-qtext{text-align:center;font-size:1.14rem;font-weight:700;font-family:var(--font-head);line-height:1.45;margin-bottom:18px}
+.qr-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:52px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface-2);padding:12px 14px;margin-bottom:10px;cursor:pointer;font-size:.95rem;font-weight:500;color:var(--text);transition:transform .12s,background .12s,border-color .12s,box-shadow .12s}
+.qr-opt:hover{border-color:var(--primary)}
+.qr-opt:focus-visible{outline:3px solid rgba(108,59,255,.45);outline-offset:2px;border-radius:14px}
+.qr-opt.sel{border-color:var(--primary);background:var(--primary);color:#fff;transform:scale(1.02);box-shadow:0 8px 22px rgba(108,59,255,.35)}
+.qr-opt .opt-key{width:32px;height:32px;min-width:32px;border-radius:9px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;border:1px solid var(--border)}
+.qr-opt.sel .opt-key{background:rgba(255,255,255,.22);border-color:transparent;color:#fff}
+.qr-navrow{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.qr-navrow .btn{min-height:46px}
+</style>
+</head>
+<body data-page="exams">
+<div class="sidebar-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent">
+
+      <div class="page-head">
+        <div>
+          <h1>Online Exams</h1>
+          <p>Online MCQ Exams + practice sections — timed, auto-scored, instant result</p>
+        </div>
+      </div>
+
+      <div id="examArea"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+
+    </main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../assets/js/firebase-config.js?v=213"></script>
+<script src="../assets/js/firebase-init.js?v=213"></script>
+<script src="../assets/js/demo-data.js?v=213"></script>
+<script src="../assets/js/ssice.js?v=213"></script>
+<script src="../assets/js/student.js?v=213"></script>
+<script>
+SS.pageReady(async () => {
+  const user = await SS.requireRole(['student'], 'login.html');
+  if (!user) return;
+  const me = await SSDB.get('students/' + user.refId);
+  if (!me) {
+    document.getElementById('pageContent').innerHTML = SS.empty('fa-user-slash', 'We could not find your student record. Please contact the institute office.');
+    SS.toast('Student record not found', 'error');
+    return;
+  }
+  const fullName = ((me.firstName || '') + ' ' + (me.lastName || '')).trim();
+  const area = document.getElementById('examArea');
+
+  function dl(k, v) { return '<div class="dl-item"><span class="dl-k">' + k + '</span><span class="dl-v">' + SS.esc(String(v)) + '</span></div>'; }
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  let RUN = null;            // active exam/practice session
+  let cachedExams = [];      // available exams for quick lookup
+  let liveExams = [];        // realtime mirror of onlineExams
+  let liveAttempts = [];     // realtime mirror of onlineAttempts
+  let liveSecs = [];         // realtime mirror of mcqSections
+  let liveQs = [];           // realtime mirror of mcqQuestions
+  let liveView = 'list';     // 'list' | 'exam' | 'result' — live paint only when on the list
+  let pendingSection = SS.qs('section');   // deep link: exams.html?section=<id>
+  let pendingExam = SS.qs('exam');         // deep link: exams.html?exam=<id>
+  let pendingGroup = SS.qs('group');       // deep link: exams.html?group=<subject|_none>
+
+  /* old-website (migrated) students often have no course assigned —
+     unko saare exams/questions dikhenge, jaise purani practice zone me tha */
+  function courseMatch(cid) { return !me.courseId ? true : String(cid) === String(me.courseId); }
+
+  /* ============ LIST VIEW (LIVE — realtime, no refresh needed) ============ */
+  /* compact 2-line scroll boxes clamp — 2 rows dikhe, baaki scroll me + "N aur niche" hint */
+  function clampAll() {
+    area.querySelectorAll('.sec-scroll').forEach(function (box) {
+      const moreEl = box.parentElement && box.parentElement.nextElementSibling;
+      const more = SS.twoRowScroll(box);
+      if (box.parentElement) box.parentElement.classList.toggle('is-clamped', more > 0);
+      if (moreEl && moreEl.classList.contains('sec-more')) {
+        if (more) { moreEl.innerHTML = '<i class="fa-solid fa-angles-down"></i> ' + more + ' aur niche hain — scroll karke dekho'; moreEl.style.display = ''; }
+        else moreEl.style.display = 'none';
+      }
+    });
+  }
+  var rzT;
+  window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(clampAll, 200); });
+
+  function paintList() {
+    cachedExams = liveExams.filter(e => e.active !== false && courseMatch(e.courseId));
+    const myAttempts = liveAttempts
+      .filter(a => a.studentId === user.refId)
+      .sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')));
+
+    /* ---- 1) ONLINE MCQ EXAMS — old website ke exams, ek hi section me jaise pehle the ---- */
+    let html = '<div class="data-card mb-4">' +
+      '<div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem"><i class="fa-solid fa-desktop text-accent"></i> Online MCQ Exams</h3>' +
+      '<span class="badge badge-info">' + cachedExams.length + ' exam(s)</span></div>' +
+      '<p class="text-muted" style="font-size:.8rem;margin:-6px 0 12px">Old website ke saare online MCQ exams — ek hi section me, jaise pehle the. Exam par Start dabao, questions timer ke saath milenge.</p>';
+    html += cachedExams.length
+      ? '<div class="sec-wrap"><div class="sec-scroll">' + cachedExams.map(examCard).join('') + '</div></div><div class="sec-more" style="display:none"></div>'
+      : SS.empty('fa-desktop', 'Koi online exam available nahi hai — admin exam ON karte hi yahan dikhega.');
+    html += '</div>';
+
+    /* ---- 2) practice sections (bulk question groups) ---- */
+    const mySecs = liveSecs.filter(s => s.active !== false && courseMatch(s.courseId))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    html += '<div class="data-card mb-4">' +
+      '<div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem"><i class="fa-solid fa-layer-group text-accent"></i> Practice Sections</h3>' +
+      '<span class="badge badge-info">' + mySecs.length + ' section(s)</span></div>' +
+      '<p class="text-muted" style="font-size:.8rem;margin:-6px 0 12px">Bulk questions ke sections — section par tap karo, uske saare questions timer ke saath milenge.</p>';
+    html += mySecs.length
+      ? '<div class="sec-wrap"><div class="sec-scroll">' + mySecs.map(sectionCard).join('') + '</div></div><div class="sec-more" style="display:none"></div>'
+      : SS.empty('fa-layer-group', 'No practice sections yet — admin bulk import me section banata hai.');
+    html += '</div>';
+
+    /* ---- 3) online-added loose questions, subject-wise groups ---- */
+    const groups = looseGroups();
+    html += '<div class="data-card mb-4">' +
+      '<div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem"><i class="fa-solid fa-clipboard-question text-accent"></i> Online Added Questions</h3>' +
+      '<span class="badge badge-muted">' + groups.length + ' group(s)</span></div>' +
+      '<p class="text-muted" style="font-size:.8rem;margin:-6px 0 12px">Admin jo questions bina section ke online add karta hai, wo subject ke hisaab se yahan group ho ke dikhte hain.</p>';
+    html += groups.length
+      ? '<div class="sec-wrap"><div class="sec-scroll">' + groups.map(groupCard).join('') + '</div></div><div class="sec-more" style="display:none"></div>'
+      : SS.empty('fa-circle-check', 'Sab questions sections me organised hain — kuch loose questions nahi hain.');
+    html += '</div>';
+
+    html += '<div class="data-card"><div class="flex between wrap gap-2 mb-2"><h3 style="font-size:1.05rem">My Past Attempts</h3>' +
+      '<span class="badge badge-info">' + myAttempts.length + ' attempt(s)</span></div>';
+    html += myAttempts.length ? myAttempts.map(attemptRow).join('') : SS.empty('fa-clock-rotate-left', 'You have not attempted any online exam yet.');
+    html += '</div>';
+
+    area.innerHTML = html;
+    clampAll();
+    area.querySelectorAll('[data-start]').forEach(btn =>
+      btn.addEventListener('click', () => startExam(btn.getAttribute('data-start'))));
+    area.querySelectorAll('[data-sec]').forEach(btn =>
+      btn.addEventListener('click', () => startSection(btn.getAttribute('data-sec'))));
+    area.querySelectorAll('[data-grp]').forEach(btn =>
+      btn.addEventListener('click', () => startPseudo(btn.getAttribute('data-grp'))));
+
+    /* deep links — exam > group > section */
+    if (pendingExam) {
+      const eid = pendingExam;
+      pendingExam = ''; pendingGroup = ''; pendingSection = '';
+      startExam(eid);
+    } else if (pendingGroup) {
+      const gk = pendingGroup;
+      pendingGroup = ''; pendingSection = '';
+      startPseudo(gk);
+    } else if (pendingSection) {
+      const sid = pendingSection;
+      pendingSection = '';
+      startSection(sid);
+    }
+  }
+
+  function renderList() {
+    RUN = null;
+    liveView = 'list';
+    clearQrOverlay();
+    area.innerHTML = SS.spinnerWrap('Loading exams…');
+    if (liveReady >= 4) paintList();   /* live data already in — paint instantly */
+  }
+
+  /* realtime listeners — page updates instantly when admin adds/toggles exams, sections or attempts change */
+  let liveReady = 0;
+  SSDB.onValue('onlineExams', v => { liveExams = SS.toList(v); liveReady++; if (liveView === 'list' && liveReady >= 4) paintList(); });
+  SSDB.onValue('onlineAttempts', v => { liveAttempts = SS.toList(v); liveReady++; if (liveView === 'list' && liveReady >= 4) paintList(); });
+  SSDB.onValue('mcqSections', v => { liveSecs = SS.toList(v); liveReady++; if (liveView === 'list' && liveReady >= 4) paintList(); });
+  SSDB.onValue('mcqQuestions', v => { liveQs = SS.toList(v); liveReady++; if (liveView === 'list' && liveReady >= 4) paintList(); });
+
+  function examCard(e) {
+    const linked = liveQs.filter(q => q.examId === e.id && q.active !== false).length;
+    return '<div class="exam-offer"><div class="flex between wrap gap-2">' +
+      '<div style="min-width:200px"><b style="font-size:1rem">' + SS.esc(e.title || 'Untitled Exam') + '</b>' +
+      '<div class="text-muted" style="font-size:.8rem;margin-top:5px">' +
+      '<i class="fa-solid fa-stopwatch" title="Duration"></i> ' + SS.num(e.durationMin || 15) + ' min · ' +
+      '<i class="fa-solid fa-list-check" title="Questions"></i> ' + SS.num(e.questionCount || 10) + ' questions' +
+      (linked ? ' · <span class="badge badge-info" title="Is exam ke apne questions — sirf yahi serve honge">' + linked + ' linked</span>' : '') +
+      (e.negativeMarking ? ' · <span class="badge badge-danger"><i class="fa-solid fa-minus"></i> Negative marking</span>' : ' · <span class="badge badge-success">No negative marking</span>') +
+      '</div>' +
+      '<div class="sec-created"><i class="fa-regular fa-clock"></i> Created: ' + SS.dateTimeFmt(e.createdAt) + '</div>' +
+      '</div>' +
+      '<button class="btn btn-primary btn-sm" data-start="' + SS.esc(e.id) + '"><i class="fa-solid fa-play"></i> Start Exam</button>' +
+      '</div></div>';
+  }
+
+  function attemptRow(a) {
+    const pct = SS.num(a.total) ? Math.round(SS.num(a.score) / SS.num(a.total) * 100) : 0;
+    const aid = String(a.examId || '');
+    const isP = aid.indexOf('sec_') === 0 || aid.indexOf('grp_') === 0;
+    return '<div class="fee-row"><div><b style="font-size:.9rem">' + (isP ? '<span class="badge badge-info">PRACTICE</span> ' : '') + SS.esc(a.examTitle || 'Exam') + '</b>' +
+      '<div class="text-muted" style="font-size:.76rem">' + SS.dateTimeFmt(a.submittedAt) + '</div></div>' +
+      '<div style="text-align:right"><b>' + SS.num(a.score) + ' / ' + SS.num(a.total) + '</b> ' + SS.gradeBadge(SS.grade(pct)) +
+      '<div class="text-muted" style="font-size:.74rem">' + pct + '% · ' + SS.num(a.correct) + ' correct, ' + SS.num(a.wrong) + ' wrong</div></div></div>';
+  }
+
+  function sectionCard(s) {
+    const count = liveQs.filter(q => q.sectionId === s.id && q.active !== false && !q.examId).length;
+    return '<div class="exam-offer"><div class="flex between wrap gap-2">' +
+      '<div style="min-width:200px"><b style="font-size:1rem"><i class="fa-solid fa-layer-group text-accent"></i> ' + SS.esc(s.name || 'Section') + '</b>' +
+      '<div class="text-muted" style="font-size:.8rem;margin-top:5px">' +
+      '<i class="fa-solid fa-list-check"></i> ' + count + ' question' + (count === 1 ? '' : 's') + ' · ' +
+      (SS.num(s.timeMin) ? '<i class="fa-solid fa-stopwatch"></i> ' + SS.num(s.timeMin) + ' min' : '<i class="fa-solid fa-infinity"></i> No time limit') +
+      (s.subject ? ' · ' + SS.esc(s.subject) : '') + '</div>' +
+      '<div class="sec-created"><i class="fa-regular fa-clock"></i> Created: ' + SS.dateTimeFmt(s.createdAt) + '</div>' +
+      '</div>' +
+      '<button class="btn btn-primary btn-sm" data-sec="' + SS.esc(s.id) + '"><i class="fa-solid fa-play"></i> Start Practice</button>' +
+      '</div></div>';
+  }
+
+  /* ============ LOOSE (NO-SECTION) QUESTION GROUPS ============ */
+  function looseGroups() {
+    const hasSec = {};
+    liveSecs.forEach(s => { hasSec[s.id] = true; });
+    const pool = liveQs.filter(q => q.active !== false && courseMatch(q.courseId) && !q.examId && !hasSec[String(q.sectionId || '')]);
+    const bySub = {};
+    pool.forEach(q => {
+      const k = String(q.subject || '').trim() || '_none';
+      (bySub[k] = bySub[k] || []).push(q);
+    });
+    return Object.keys(bySub).sort((a, b) => a.localeCompare(b))
+      .map(k => ({ key: k, subject: k === '_none' ? '' : k, questions: bySub[k] }));
+  }
+
+  function groupCard(g) {
+    const nm = g.subject ? 'Subject: ' + g.subject : 'Other Questions';
+    const newest = g.questions.reduce(function (m, q) { const c = String(q.createdAt || ''); return c > m ? c : m; }, '');
+    return '<div class="exam-offer"><div class="flex between wrap gap-2">' +
+      '<div style="min-width:200px"><b style="font-size:1rem"><i class="fa-solid fa-clipboard-question text-accent"></i> ' + SS.esc(nm) + '</b>' +
+      '<div class="text-muted" style="font-size:.8rem;margin-top:5px">' +
+      '<i class="fa-solid fa-list-check"></i> ' + g.questions.length + ' question' + (g.questions.length === 1 ? '' : 's') +
+      ' · <i class="fa-solid fa-infinity"></i> No time limit</div>' +
+      '<div class="sec-created"><i class="fa-regular fa-clock"></i> Added: ' + SS.dateTimeFmt(newest) + '</div>' +
+      '</div>' +
+      '<button class="btn btn-primary btn-sm" data-grp="' + SS.esc(g.key) + '"><i class="fa-solid fa-play"></i> Start Practice</button>' +
+      '</div></div>';
+  }
+
+  /* ============ OLD-WEBSITE (Quiz Orbit) STYLE SYSTEM ============
+     purani website jaisa: progress save/resume, full-screen runner,
+     Finish Exam -> "Completed!" review -> Finish & Save                  */
+  function safeKey(id) { return String(id || 'x').replace(/[.#$/\[\]]/g, '_'); }
+  function progressPath(key) { return 'progress/' + user.refId + '/' + safeKey(key); }
+  function clearProgress(key) { SSDB.remove(progressPath(key)).catch(() => {}); }
+  async function loadProgress(key) {
+    try { const p = await SSDB.get(progressPath(key)); return p || null; } catch (e) { return null; }
+  }
+  function buildRun(exam, qs, prog) {
+    const dur = SS.num(exam.durationMin) || SS.num(exam.timeMin) || 0;
+    const answers = qs.map(() => '');
+    if (prog && prog.answers) {
+      qs.forEach((q, i) => { const a = prog.answers[i]; if (a) answers[i] = a; });
+    }
+    return {
+      exam: exam,
+      questions: qs,
+      answers: answers,
+      idx: prog && SS.num(prog.idx) > 0 ? Math.min(SS.num(prog.idx), qs.length - 1) : 0,
+      endTime: dur > 0 ? (prog && SS.num(prog.endTime) ? SS.num(prog.endTime) : Date.now() + dur * 60000) : null,
+      submitted: false,
+      timerId: null
+    };
+  }
+  async function beginRun(exam, freshQs) {
+    if (RUN && RUN.timerId) clearInterval(RUN.timerId);
+    const prog = await loadProgress(exam.id);
+    let qs = freshQs, resumed = false;
+    if (prog && prog.qids && prog.qids.length) {
+      const byId = {};
+      liveQs.forEach(q => { byId[q.id] = q; });
+      const restored = prog.qids.map(id => byId[id]).filter(Boolean).filter(q => q.active !== false);
+      if (restored.length) { qs = restored; resumed = true; }
+    }
+    RUN = buildRun(exam, qs, resumed ? prog : null);
+    if (!resumed) persistProgress();
+    renderRunner();
+    if (RUN.endTime) {
+      paintTimer();
+      if (RUN.endTime - Date.now() <= 0) { timeUp(); return; }
+      RUN.timerId = setInterval(tick, 1000);
+    }
+    if (resumed) SS.toast('Saved progress mila — wahi se continue karo', 'info');
+  }
+  function persistProgress() {
+    if (!RUN || RUN.submitted) return;
+    const obj = {};
+    RUN.answers.forEach((a, i) => { if (a) obj[i] = a; });
+    try {
+      SSDB.set(progressPath(RUN.exam.id), {
+        qids: RUN.questions.map(q => q.id),
+        idx: RUN.idx, answers: obj, endTime: RUN.endTime,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (e) { /* demo mode — ignore */ }
+  }
+  function computeScore() {
+    let score = 0, correct = 0, wrong = 0, total = 0;
+    const answersObj = {}, review = [];
+    RUN.questions.forEach((q, i) => {
+      const m = SS.num(q.marks) || 1;
+      total += m;
+      const ans = RUN.answers[i];
+      if (ans) answersObj[q.id] = ans;
+      if (ans && ans === q.correct) { score += m; correct++; }
+      else {
+        wrong++;
+        if (ans && RUN.exam.negativeMarking) score -= SS.num(q.negative) || 0;
+      }
+      review.push({ q: q, ans: ans, ok: !!(ans && ans === q.correct) });
+    });
+    return { score: Math.max(0, score), correct: correct, wrong: wrong, total: total, answersObj: answersObj, review: review };
+  }
+  function saveAttempt(run, s) {
+    const record = {
+      examId: run.exam.id, examTitle: (run.exam.practice ? 'Practice · ' : '') + (run.exam.title || ''),
+      studentId: user.refId, studentName: fullName,
+      score: s.score, total: s.total, correct: s.correct, wrong: s.wrong,
+      negativeApplied: !!run.exam.negativeMarking,
+      answers: s.answersObj, submittedAt: new Date().toISOString()
+    };
+    SSDB.push('onlineAttempts', record).catch(() => {});
+  }
+
+  function startPseudo(groupKey) {
+    const g = looseGroups().find(x => x.key === groupKey);
+    if (!g || !g.questions.length) { SS.toast('This group has no questions right now', 'error'); renderList(); return; }
+    liveView = 'exam';
+    area.innerHTML = SS.spinnerWrap('Preparing practice…');
+    beginRun(
+      { id: 'grp_' + groupKey, title: g.subject ? 'Practice · ' + g.subject : 'Practice · Other Questions', practice: true, negativeMarking: false },
+      shuffle(g.questions.slice())
+    );
+  }
+
+  /* ============ START SECTION PRACTICE ============ */
+  function startSection(secId) {
+    const sec = liveSecs.find(x => x.id === secId);
+    if (!sec) { SS.toast('This section is no longer available', 'error'); renderList(); return; }
+    const qs = liveQs
+      .filter(q => q.sectionId === secId && q.active !== false && courseMatch(q.courseId) && !q.examId)
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    if (!qs.length) { SS.toast('No questions in this section yet', 'error'); renderList(); return; }
+    liveView = 'exam';
+    area.innerHTML = SS.spinnerWrap('Loading section questions…');
+    beginRun(
+      { id: 'sec_' + secId, title: sec.name || 'Practice Section', practice: true, negativeMarking: false, timeMin: SS.num(sec.timeMin) || 0 },
+      qs
+    );
+  }
+
+  /* ============ START EXAM ============ */
+  async function startExam(examId) {
+    const exam = cachedExams.find(x => x.id === examId);
+    if (!exam) { SS.toast('This exam is no longer available', 'error'); renderList(); return; }
+    liveView = 'exam';
+    area.innerHTML = SS.spinnerWrap('Preparing your questions…');
+    let allQ = [];
+    try { allQ = await SSDB.list('mcqQuestions'); } catch (e) { /* stays empty */ }
+    /* 1) is exam ke APNE questions (admin ne Online Exams tab se isme add kiye — examId linked) — ye hi serve honge */
+    let qs = allQ.filter(q => q.examId === examId && q.active !== false);
+    /* 2) nahi mile to old-website style: course bank se — lekin DOOSRE exams ke linked questions kabhi nahi */
+    if (!qs.length) {
+      qs = allQ.filter(q => courseMatch(q.courseId) && q.active !== false && !q.examId);
+      /* exams imported from the old website carry their own question set via subject — prefer it */
+      if (exam.subject) {
+        const own = qs.filter(q => String(q.subject || '').trim() === String(exam.subject).trim());
+        if (own.length) qs = own;
+      }
+    }
+    qs = shuffle(qs);
+    const want = SS.num(exam.questionCount) || 10;
+    qs = qs.slice(0, Math.max(1, want));
+    if (!qs.length) {
+      SS.toast('No questions are available for this exam yet', 'error');
+      renderList(); return;
+    }
+    if (qs.length < want) SS.toast('Only ' + qs.length + ' question(s) available — exam shortened', 'info');
+    beginRun(exam, qs);
+  }
+
+  /* ============ RUNNER — purani website (Quiz Orbit) jaisa full-screen card ============ */
+  /* overlay document.body me lagate hain — .page-fade transform fixed ko trap na kare */
+  function clearQrOverlay() {
+    const old = document.getElementById('qrOverlay');
+    if (old) old.remove();
+  }
+  function renderRunner() {
+    clearQrOverlay();
+    area.innerHTML = '';
+    const hasTimer = !!RUN.endTime;
+    const wrap = document.createElement('div');
+    wrap.id = 'qrOverlay';
+    wrap.className = 'qr-overlay';
+    wrap.innerHTML =
+      '<div class="qr-card">' +
+      '<div class="flex between wrap gap-2" style="margin-bottom:10px">' +
+      (hasTimer
+        ? '<div class="qr-chip" id="examTimer" role="timer" aria-label="Time remaining"><i class="fa-solid fa-stopwatch"></i> <span id="timerText">--:--</span></div>'
+        : '<span class="qr-chip"><i class="fa-solid fa-infinity"></i> No time limit</span>') +
+      '<button class="btn btn-ghost" id="saveExitBtn"><i class="fa-solid fa-floppy-disk"></i> Save &amp; Exit</button>' +
+      '</div>' +
+      '<div class="qr-badge-row">' +
+      (RUN.exam.practice
+        ? '<span class="badge badge-info"><i class="fa-solid fa-layer-group"></i> PRACTICE</span>'
+        : RUN.exam.negativeMarking
+          ? '<span class="badge badge-danger"><i class="fa-solid fa-minus"></i> Negative marking on</span>'
+          : '<span class="badge badge-success">No negative marking</span>') +
+      '</div>' +
+      '<div class="qr-panel">' +
+      '<div class="qr-qnum" id="qrNum"></div>' +
+      '<h2 class="qr-qtext" id="qrQText"></h2>' +
+      '<div id="qrOpts"></div>' +
+      '<div class="qr-navrow">' +
+      '<button class="btn btn-ghost" id="prevBtn"><i class="fa-solid fa-arrow-left"></i> Prev</button>' +
+      '<button class="btn btn-primary" id="nextBtn"></button>' +
+      '</div></div></div>';
+    document.body.appendChild(wrap);
+
+    wrap.querySelector('#saveExitBtn').addEventListener('click', saveAndExit);
+    wrap.querySelector('#prevBtn').addEventListener('click', () => navTo(RUN.idx - 1));
+    wrap.querySelector('#nextBtn').addEventListener('click', () => {
+      if (!RUN || RUN.submitted) return;
+      if (RUN.idx >= RUN.questions.length - 1) finishToReview();
+      else navTo(RUN.idx + 1);
+    });
+    wrap.querySelector('#qrOpts').addEventListener('click', (e) => {
+      const opt = e.target.closest('.qr-opt');
+      if (!opt || !RUN || RUN.submitted) return;
+      RUN.answers[RUN.idx] = opt.getAttribute('data-opt');
+      renderQuestion();
+    });
+    wrap.querySelector('#qrOpts').addEventListener('keydown', (e) => {
+      const opt = e.target.closest ? e.target.closest('.qr-opt') : null;
+      if (!opt || !RUN || RUN.submitted) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        RUN.answers[RUN.idx] = opt.getAttribute('data-opt');
+        renderQuestion();
+      }
+    });
+    renderQuestion();
+    paintTimer();
+  }
+
+  function renderQuestion() {
+    const q = RUN.questions[RUN.idx];
+    const chosen = RUN.answers[RUN.idx];
+    document.getElementById('qrNum').textContent = 'Question ' + (RUN.idx + 1) + ' of ' + RUN.questions.length;
+    document.getElementById('qrQText').textContent = q.question || '';
+    let opts = '';
+    ['a', 'b', 'c', 'd'].forEach(k => {
+      const txt = q.options ? q.options[k] : '';
+      if (!txt) return;
+      opts += '<div class="qr-opt' + (chosen === k ? ' sel' : '') + '" data-opt="' + k + '" role="button" tabindex="0" aria-pressed="' + (chosen === k) + '">' +
+        '<span class="opt-key">' + k.toUpperCase() + '</span><span>' + SS.esc(txt) + '</span></div>';
+    });
+    document.getElementById('qrOpts').innerHTML = opts;
+    document.getElementById('prevBtn').disabled = RUN.idx === 0;
+    const nb = document.getElementById('nextBtn');
+    if (RUN.idx >= RUN.questions.length - 1) nb.innerHTML = '<i class="fa-solid fa-flag-checkered"></i> Finish Exam';
+    else nb.innerHTML = 'Next <i class="fa-solid fa-arrow-right"></i>';
+  }
+
+  function navTo(i) {
+    if (!RUN || RUN.submitted) return;
+    RUN.idx = Math.max(0, Math.min(RUN.questions.length - 1, i));
+    renderQuestion();
+  }
+
+  function tick() {
+    if (!RUN || RUN.submitted) { if (RUN && RUN.timerId) clearInterval(RUN.timerId); return; }
+    if (!RUN.endTime) return;
+    if (RUN.endTime - Date.now() <= 0) { timeUp(); return; }
+    paintTimer();
+  }
+
+  function paintTimer() {
+    const t = document.getElementById('examTimer');
+    const txt = document.getElementById('timerText');
+    if (!t || !txt || !RUN || !RUN.endTime) return;
+    const left = Math.max(0, Math.round((RUN.endTime - Date.now()) / 1000));
+    txt.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+    if (left <= 60) t.classList.add('warning');
+  }
+
+  function finishToReview() {
+    if (!RUN || RUN.submitted) return;
+    const un = RUN.answers.filter(a => !a).length;
+    const go = () => renderReview(computeScore());
+    if (un) SS.confirm(un + ' question(s) unanswered hain — phir bhi finish karke review dekhein?', 'Finish Exam').then(ok => { if (ok) go(); });
+    else go();
+  }
+
+  function saveAndExit() {
+    if (!RUN || RUN.submitted) return;
+    if (RUN.timerId) clearInterval(RUN.timerId);
+    persistProgress();
+    const t = RUN.exam.title || 'Practice';
+    RUN = null;
+    liveView = 'list';
+    SS.toast('Progress save ho gaya — "' + t + '" dobara open karoge to wahi se continue hoga', 'success');
+    renderList();
+  }
+
+  function timeUp() {
+    if (!RUN || RUN.submitted) return;
+    RUN.submitted = true;
+    if (RUN.timerId) clearInterval(RUN.timerId);
+    const s = computeScore();
+    saveAttempt(RUN, s);
+    clearProgress(RUN.exam.id);
+    RUN = null;
+    liveView = 'list';
+    SS.toast('Time is up — exam auto-submit ho gaya', 'warn');
+    renderList();
+  }
+
+  /* ============ REVIEW SCREEN — purani website jaisa "Exam Completed!" ============ */
+  function renderReview(s) {
+    clearQrOverlay();
+    liveView = 'result';
+    if (RUN && RUN.timerId) { clearInterval(RUN.timerId); RUN.timerId = null; }
+    const run = RUN;
+    const isP = !!run.exam.practice;
+    const OPT = { a: 'A', b: 'B', c: 'C', d: 'D' };
+    const rows = s.review.map((rv, i) => {
+      const yourTxt = rv.ans && rv.q.options ? (OPT[rv.ans] + '. ' + rv.q.options[rv.ans]) : 'Skipped / Not answered';
+      const corTxt = rv.q.options ? (OPT[rv.q.correct] + '. ' + rv.q.options[rv.q.correct]) : String(rv.q.correct || '').toUpperCase();
+      return '<div class="review-row ' + (rv.ok ? 'ok' : 'no') + '">' +
+        '<b>' + (i + 1) + '. ' + SS.esc(rv.q.question || '') + '</b>' +
+        '<div style="margin-top:6px"><span class="text-muted">Your Answer:</span> <b class="' + (rv.ok ? 'text-success' : 'text-danger') + '">' + SS.esc(yourTxt) + '</b> ' +
+        (rv.ok ? '<i class="fa-solid fa-circle-check text-success"></i>' : '<i class="fa-solid fa-circle-xmark text-danger"></i>') + '</div>' +
+        (rv.ok ? '' : '<div><span class="text-muted">Correct Answer:</span> <b class="text-success">' + SS.esc(corTxt) + '</b></div>') +
+        '</div>';
+    }).join('');
+    const rwrap = document.createElement('div');
+    rwrap.id = 'qrOverlay';
+    rwrap.className = 'qr-overlay qr-top';
+    rwrap.innerHTML =
+      '<div class="qr-card">' +
+      '<div class="data-card" style="text-align:center">' +
+      '<h2 style="font-family:var(--font-head)">' + (isP ? 'Practice Completed!' : 'Exam Completed!') + '</h2>' +
+      '<div style="font-family:var(--font-head);font-size:3rem;font-weight:800;color:var(--primary);margin:10px 0 4px">' + SS.num(s.score) +
+      ' <span style="font-size:1.2rem;color:var(--text-muted)">/ ' + SS.num(s.total) + '</span></div>' +
+      '<p class="text-muted" style="font-size:.86rem">' + SS.esc(run.exam.title || '') + ' · ' + s.correct + ' correct, ' + s.wrong + ' wrong/skipped' +
+      (run.exam.negativeMarking ? ' · negative marking applied' : '') + '</p>' +
+      '<button class="btn btn-primary" id="finishSaveBtn" style="margin-top:16px"><i class="fa-solid fa-floppy-disk"></i> Finish &amp; Save</button>' +
+      '</div>' +
+      '<div class="data-card" style="margin-top:14px;text-align:left">' +
+      '<h3 style="font-size:1rem;margin-bottom:10px"><i class="fa-solid fa-clipboard-check"></i> Answer Review</h3>' + rows + '</div>' +
+      '</div>';
+    document.body.appendChild(rwrap);
+    rwrap.querySelector('#finishSaveBtn').addEventListener('click', () => {
+      saveAttempt(run, s);
+      clearProgress(run.exam.id);
+      SS.toast(isP ? 'Practice result save ho gaya' : 'Result save ho gaya — My Past Attempts me dikhega', 'success');
+      renderList();
+    });
+  }
+
+  renderList();
+});
+</script>
+</body>
+</html>
